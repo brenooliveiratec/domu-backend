@@ -5,11 +5,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequestUser } from "../../common/types/request-user.type";
 
 import { UsersService } from "./users.service";
-
-type UpdateProfileBody = {
-  nome?: string;
-  telefone?: string;
-};
+import { UpdateUserDto } from "./dto/update-user.dto";
 
 @Controller("users")
 @UseGuards(SupabaseAuthGuard)
@@ -24,8 +20,8 @@ export class UsersController {
   @Patch("me")
   async updateMe(
     @CurrentUser() user: RequestUser,
-    @Body() body: UpdateProfileBody,
+    @Body() body: UpdateUserDto,
   ) {
-    return this.usersService.updateProfile(user.id, body);
+    return this.usersService.updateMe(user.id, body);
   }
 }

@@ -5,6 +5,7 @@ import { supabaseAdmin } from "../../config/supabase.config";
 type UpdateUserProfileData = {
   nome?: string;
   telefone?: string;
+  creci?: string;
 };
 
 @Injectable()
@@ -51,21 +52,22 @@ export class UsersService {
     return data;
   }
 
-  async updateProfile(userId: string, payload: UpdateUserProfileData) {
-    const { data, error } = await supabaseAdmin
+  async updateMe(userId: string, data: UpdateUserProfileData) {
+    const { data: user, error } = await supabaseAdmin
       .from("users")
       .update({
-        nome: payload.nome,
-        telefone: payload.telefone,
+        nome: data.nome,
+        telefone: data.telefone,
+        creci: data.creci,
       })
       .eq("id", userId)
       .select("*")
       .single();
 
-    if (error) {
-      throw error;
+    if (error || !user) {
+      throw new NotFoundException("Não foi possível atualizar o perfil.");
     }
 
-    return data;
+    return user;
   }
 }
