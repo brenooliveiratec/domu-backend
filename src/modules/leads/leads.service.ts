@@ -11,6 +11,21 @@ type LeadPayload = {
   obs?: string;
   data?: string;
   ultimaInteracao?: string;
+
+  numPre?: string;
+  vendaTorre?: string;
+  vendaUnidade?: string;
+  vendaValor?: string;
+  vendaBonus?: string;
+  vendaPerc?: string;
+
+  nf1?: string;
+  nfData1?: string;
+  pagData1?: string;
+
+  nf2?: string;
+  nfData2?: string;
+  pagData2?: string;
 };
 
 @Injectable()
@@ -138,6 +153,151 @@ export class LeadsService {
     };
   }
 
+  private parseMoney(value?: string) {
+  if (!value) return 0;
+
+  const cleaned = String(value)
+    .replace("R$", "")
+    .replace(/\s/g, "")
+    .replace(/\./g, "")
+    .replace(",", ".");
+
+  const parsed = Number(cleaned);
+
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+private parsePercent(value?: string) {
+  if (!value) return 0;
+
+  const parsed = Number(String(value).replace(",", "."));
+
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+private async sincronizarVendaComFinanceiro(
+  userId: string,
+  leadId: string,
+  body: LeadPayload,
+  empreendimentoId: string | null,
+  statusId: string | null,
+) {
+  if (body.status !== "Venda") {
+    return;
+  }
+
+  const valorImovel = this.parseMoney(body.vendaValor);
+  const bonus = this.parseMoney(body.vendaBonus);
+  const percentualComissao = this.parsePercent(body.vendaPerc);
+  const valorComissao = valorImovel * (percentualComissao / 100);
+
+  const hoje = new Date().toISOString().split("T")[0];
+
+  const negociacaoPayload = {
+    user_id: userId,
+    lead_id: leadId,
+    empreendimento_id: empreendimentoId,
+    status_id: statusId,
+    numero_proposta: body.numPre || null,
+    status: "venda",
+    torre: body.vendaTorre || null,
+    unidade: body.vendaUnidade || null,
+    valor_imovel: valorImovel,
+    entrada: 0,
+    saldo_devedor: null,
+    quantidade_parcelas: null,
+    valor_parcela: null,
+    regime_correcao: null,
+    percentual_comissao: percentualComissao,
+    valor_comissao: valorComissao,
+    bonus,
+    data_fechamento: hoje,
+    observacoes: body.obs || null,
+  };
+
+  const { data: negociacaoExistente, error: buscaError } = await supabaseAdmin
+    .from("negociacoes")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("lead_id", leadId)
+    .maybeSingle();
+
+  if (buscaError) {
+    throw buscaError;
+  }
+
+  let negociacaoId = negociacaoExistente?.id;
+
+  if (negociacaoId) {
+    const { error: updateError } = await supabaseAdmin
+      .from("negociacoes")
+      .update(negociacaoPayload)
+      .eq("id", negociacaoId)
+      .eq("user_id", userId);
+
+    if (updateError) {
+      throw updateError;
+    }
+  } else {
+    const { data: novaNegociacao, error: insertError } = await supabaseAdmin
+      .from("negociacoes")
+      .insert(negociacaoPayload)
+      .select("id")
+      .single();
+
+    if (insertError) {
+      throw insertError;
+    }
+
+    negociacaoId = novaNegociacao.id;
+  }
+
+  const { error: deleteComissoesError } = await supabaseAdmin
+    .from("comissoes")
+    .delete()
+    .eq("user_id", userId)
+    .eq("negociacao_id", negociacaoId);
+
+  if (deleteComissoesError) {
+    throw deleteComissoesError;
+  }
+
+  const metadeComissao = valorComissao / 2;
+
+  const comissoesPayload = [
+    {
+      user_id: userId,
+      negociacao_id: negociacaoId,
+      parcela: 1,
+      valor: metadeComissao + bonus,
+      bonus,
+      nota_fiscal: body.nf1 || null,
+      data_nf: body.nfData1 || null,
+      data_pagamento: body.pagData1 || null,
+      status: body.pagData1 ? "pago" : "pendente",
+    },
+    {
+      user_id: userId,
+      negociacao_id: negociacaoId,
+      parcela: 2,
+      valor: metadeComissao,
+      bonus: 0,
+      nota_fiscal: body.nf2 || null,
+      data_nf: body.nfData2 || null,
+      data_pagamento: body.pagData2 || null,
+      status: body.pagData2 ? "pago" : "pendente",
+    },
+  ];
+
+  const { error: comissoesError } = await supabaseAdmin
+    .from("comissoes")
+    .insert(comissoesPayload);
+
+  if (comissoesError) {
+    throw comissoesError;
+  }
+}
+
   async findAllByUser(userId: string) {
     const { data, error } = await supabaseAdmin
       .from("leads")
@@ -201,6 +361,14 @@ export class LeadsService {
 
     if (error) throw error;
 
+await this.sincronizarVendaComFinanceiro(
+  userId,
+  data.id,
+  body,
+  empreendimentoId,
+  statusId,
+);
+
     return this.formatLead(data);
   }
 
@@ -242,6 +410,14 @@ export class LeadsService {
     if (error || !data) {
       throw new NotFoundException("Lead não encontrado.");
     }
+
+    await this.sincronizarVendaComFinanceiro(
+  userId,
+  data.id,
+  body,
+  empreendimentoId,
+  statusId,
+);
 
     return this.formatLead(data);
   }
