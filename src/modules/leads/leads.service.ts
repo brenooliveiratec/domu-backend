@@ -121,9 +121,7 @@ export class LeadsService {
   }
 
   private formatLead(lead: any) {
-  const negociacao = Array.isArray(lead.negociacoes)
-    ? lead.negociacoes[0]
-    : null;
+  const negociacao = lead.negociacaoVenda || null;
 
   const comissoes = negociacao?.comissoes || [];
 
@@ -151,15 +149,22 @@ export class LeadsService {
     numPre: negociacao?.numero_proposta || "",
     vendaTorre: negociacao?.torre || "",
     vendaUnidade: negociacao?.unidade || "",
-    vendaValor: negociacao?.valor_imovel
-      ? this.formatMoney(Number(negociacao.valor_imovel))
-      : "",
-    vendaBonus: negociacao?.bonus
-      ? this.formatMoney(Number(negociacao.bonus))
-      : "",
-    vendaPerc: negociacao?.percentual_comissao
-      ? String(negociacao.percentual_comissao)
-      : "",
+
+    vendaValor:
+      negociacao?.valor_imovel !== null && negociacao?.valor_imovel !== undefined
+        ? this.formatMoney(Number(negociacao.valor_imovel))
+        : "",
+
+    vendaBonus:
+      negociacao?.bonus !== null && negociacao?.bonus !== undefined
+        ? this.formatMoney(Number(negociacao.bonus))
+        : "",
+
+    vendaPerc:
+      negociacao?.percentual_comissao !== null &&
+      negociacao?.percentual_comissao !== undefined
+        ? String(negociacao.percentual_comissao)
+        : "",
 
     nf1: parcela1?.nota_fiscal || "",
     nfData1: parcela1?.data_nf || "",
@@ -324,33 +329,70 @@ export class LeadsService {
   }
 
   async findAllByUser(userId: string) {
-    const { data, error } = await supabaseAdmin
-      .from("leads")
+  const { data: leads, error: leadsError } = await supabaseAdmin
+    .from("leads")
+    .select(`
+      id,
+      nome,
+      telefone,
+      email,
+      cpf,
+      observacoes,
+      data_cadastro,
+      ultima_interacao,
+      origem_id,
+      status_id,
+      empreendimento_id,
+      origens:origem_id(nome),
+      status_funil:status_id(nome),
+      empreendimentos:empreendimento_id(nome)
+    `)
+    .eq("user_id", userId)
+    .order("ultima_interacao", { ascending: false });
+
+  if (leadsError) {
+    throw leadsError;
+  }
+
+  const leadIds = (leads || []).map((lead: any) => lead.id);
+
+  if (leadIds.length === 0) {
+    return [];
+  }
+
+  const { data: negociacoes, error: negociacoesError } = await supabaseAdmin
+    .from("negociacoes")
+    .select(`
+      id,
+      lead_id,
+      numero_proposta,
+      status,
+      torre,
+      unidade,
+      valor_imovel,
+      percentual_comissao,
+      valor_comissao,
+      bonus,
+      data_fechamento,
+      observacoes
+    `)
+    .eq("user_id", userId)
+    .in("lead_id", leadIds);
+
+  if (negociacoesError) {
+    throw negociacoesError;
+  }
+
+  const negociacaoIds = (negociacoes || []).map((negociacao: any) => negociacao.id);
+
+  let comissoes: any[] = [];
+
+  if (negociacaoIds.length > 0) {
+    const { data: comissoesData, error: comissoesError } = await supabaseAdmin
+      .from("comissoes")
       .select(`
         id,
-        nome,
-        telefone,
-        email,
-        cpf,
-        observacoes,
-        data_cadastro,
-        ultima_interacao,
-        origens:origem_id(nome),
-        status_funil:status_id(nome),
-        empreendimentos:empreendimento_id(nome)
-        negociacoes(
-        id,
-        numero_proposta,
-        status,
-        torre,
-        unidade,
-        valor_imovel,
-        percentual_comissao,
-        valor_comissao,
-        bonus,
-        data_fechamento,
-        observacoes,
-        comissoes(
+        negociacao_id,
         parcela,
         valor,
         bonus,
@@ -358,18 +400,41 @@ export class LeadsService {
         data_nf,
         data_pagamento,
         status
-          )
-        )
       `)
       .eq("user_id", userId)
-      .order("ultima_interacao", { ascending: false });
+      .in("negociacao_id", negociacaoIds);
 
-    if (error) {
-      throw error;
+    if (comissoesError) {
+      throw comissoesError;
     }
 
-    return (data || []).map((lead: any) => this.formatLead(lead));
+    comissoes = comissoesData || [];
   }
+
+  const comissoesPorNegociacao = new Map<string, any[]>();
+
+  comissoes.forEach((comissao: any) => {
+    const lista = comissoesPorNegociacao.get(comissao.negociacao_id) || [];
+    lista.push(comissao);
+    comissoesPorNegociacao.set(comissao.negociacao_id, lista);
+  });
+
+  const negociacoesPorLead = new Map<string, any>();
+
+  (negociacoes || []).forEach((negociacao: any) => {
+    negociacoesPorLead.set(negociacao.lead_id, {
+      ...negociacao,
+      comissoes: comissoesPorNegociacao.get(negociacao.id) || [],
+    });
+  });
+
+  return (leads || []).map((lead: any) => {
+    return this.formatLead({
+      ...lead,
+      negociacaoVenda: negociacoesPorLead.get(lead.id) || null,
+    });
+  });
+}
 
   async create(userId: string, body: LeadPayload) {
     const origemId = await this.getOrCreateOrigem(userId, body.origem);
