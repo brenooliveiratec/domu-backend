@@ -22,4 +22,4 @@ import { WebhooksModule } from "./webhooks/webhooks.module";
     WebhooksModule,
   ],
 })
-export class BillingModule {}
+export class BillingModule { }

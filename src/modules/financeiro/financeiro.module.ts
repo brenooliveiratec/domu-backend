@@ -8,4 +8,4 @@ import { FinanceiroService } from "./financeiro.service";
   providers: [FinanceiroService],
   exports: [FinanceiroService],
 })
-export class FinanceiroModule {}
+export class FinanceiroModule { }

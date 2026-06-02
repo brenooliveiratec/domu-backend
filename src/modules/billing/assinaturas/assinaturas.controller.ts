@@ -9,7 +9,7 @@ import { AssinaturasService } from "./assinaturas.service";
 @Controller("billing/assinaturas")
 @UseGuards(SupabaseAuthGuard)
 export class AssinaturasController {
-  constructor(private readonly assinaturasService: AssinaturasService) {}
+  constructor(private readonly assinaturasService: AssinaturasService) { }
 
   @Get("minha")
   findMinhaAssinatura(@CurrentUser() user: RequestUser) {

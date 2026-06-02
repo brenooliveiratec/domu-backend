@@ -128,33 +128,33 @@ export class FinanceiroService {
   }
 
   async darBaixaComissao(
-  userId: string,
-  comissaoId: string,
-  body: {
-    nota_fiscal?: string;
-    data_nf?: string;
-    data_pagamento?: string;
-  },
-) {
-  const hoje = new Date().toISOString().split("T")[0];
+    userId: string,
+    comissaoId: string,
+    body: {
+      nota_fiscal?: string;
+      data_nf?: string;
+      data_pagamento?: string;
+    },
+  ) {
+    const hoje = new Date().toISOString().split("T")[0];
 
-  const { data, error } = await supabaseAdmin
-    .from("comissoes")
-    .update({
-      nota_fiscal: body.nota_fiscal || null,
-      data_nf: body.data_nf || hoje,
-      data_pagamento: body.data_pagamento || hoje,
-      status: "pago",
-    })
-    .eq("id", comissaoId)
-    .eq("user_id", userId)
-    .select("*")
-    .single();
+    const { data, error } = await supabaseAdmin
+      .from("comissoes")
+      .update({
+        nota_fiscal: body.nota_fiscal || null,
+        data_nf: body.data_nf || hoje,
+        data_pagamento: body.data_pagamento || hoje,
+        status: "pago",
+      })
+      .eq("id", comissaoId)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
 
-  if (error) {
-    throw error;
+    if (error) {
+      throw error;
+    }
+
+    return data;
   }
-
-  return data;
-}
 }

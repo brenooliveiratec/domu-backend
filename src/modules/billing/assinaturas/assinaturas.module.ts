@@ -8,4 +8,4 @@ import { AssinaturasService } from "./assinaturas.service";
   providers: [AssinaturasService],
   exports: [AssinaturasService],
 })
-export class AssinaturasModule {}
+export class AssinaturasModule { }

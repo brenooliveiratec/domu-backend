@@ -13,4 +13,4 @@ import { WebhooksService } from "./webhooks.service";
   providers: [WebhooksService],
   exports: [WebhooksService],
 })
-export class WebhooksModule {}
+export class WebhooksModule { }

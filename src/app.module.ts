@@ -21,4 +21,4 @@ import { BillingModule } from "./modules/billing/billing.module";
     BillingModule,
   ],
 })
-export class AppModule {}
+export class AppModule { }

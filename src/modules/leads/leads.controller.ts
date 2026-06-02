@@ -9,7 +9,7 @@ import { LeadsService } from "./leads.service";
 @Controller("leads")
 @UseGuards(SupabaseAuthGuard)
 export class LeadsController {
-  constructor(private readonly leadsService: LeadsService) {}
+  constructor(private readonly leadsService: LeadsService) { }
 
   @Get()
   async findAll(@CurrentUser() user: RequestUser) {

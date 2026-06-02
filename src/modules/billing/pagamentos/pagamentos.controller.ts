@@ -9,7 +9,7 @@ import { PagamentosService } from "./pagamentos.service";
 @Controller("billing/pagamentos")
 @UseGuards(SupabaseAuthGuard)
 export class PagamentosController {
-  constructor(private readonly pagamentosService: PagamentosService) {}
+  constructor(private readonly pagamentosService: PagamentosService) { }
 
   @Get("meus")
   findMeusPagamentos(@CurrentUser() user: RequestUser) {

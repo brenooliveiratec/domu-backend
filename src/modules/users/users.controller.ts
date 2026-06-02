@@ -10,7 +10,7 @@ import { UpdateUserDto } from "./dto/update-user.dto";
 @Controller("users")
 @UseGuards(SupabaseAuthGuard)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) { }
 
   @Get("me")
   async getMe(@CurrentUser() user: RequestUser) {

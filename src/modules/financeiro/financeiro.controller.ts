@@ -9,7 +9,7 @@ import { FinanceiroService } from "./financeiro.service";
 @Controller("financeiro")
 @UseGuards(SupabaseAuthGuard)
 export class FinanceiroController {
-  constructor(private readonly financeiroService: FinanceiroService) {}
+  constructor(private readonly financeiroService: FinanceiroService) { }
 
   @Get("resumo")
   resumo(@CurrentUser() user: RequestUser) {
@@ -27,16 +27,16 @@ export class FinanceiroController {
   }
 
   @Patch("comissoes/:id/baixa")
-darBaixaComissao(
-  @CurrentUser() user: RequestUser,
-  @Param("id") id: string,
-  @Body()
-  body: {
-    nota_fiscal?: string;
-    data_nf?: string;
-    data_pagamento?: string;
-  },
-) {
-  return this.financeiroService.darBaixaComissao(user.id, id, body);
-}
+  darBaixaComissao(
+    @CurrentUser() user: RequestUser,
+    @Param("id") id: string,
+    @Body()
+    body: {
+      nota_fiscal?: string;
+      data_nf?: string;
+      data_pagamento?: string;
+    },
+  ) {
+    return this.financeiroService.darBaixaComissao(user.id, id, body);
+  }
 }

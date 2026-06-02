@@ -20,7 +20,7 @@ import { UpdateNegociacaoDto } from "./dto/update-negociacao.dto";
 @Controller("negociacoes")
 @UseGuards(SupabaseAuthGuard)
 export class NegociacoesController {
-  constructor(private readonly negociacoesService: NegociacoesService) {}
+  constructor(private readonly negociacoesService: NegociacoesService) { }
 
   @Get()
   findAll(@CurrentUser() user: RequestUser) {

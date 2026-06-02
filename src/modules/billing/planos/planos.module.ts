@@ -8,4 +8,4 @@ import { PlanosService } from "./planos.service";
   providers: [PlanosService],
   exports: [PlanosService],
 })
-export class PlanosModule {}
+export class PlanosModule { }

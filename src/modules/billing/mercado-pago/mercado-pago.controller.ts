@@ -8,7 +8,7 @@ import { MercadoPagoService } from "./mercado-pago.service";
 
 @Controller("billing/mercado-pago")
 export class MercadoPagoController {
-  constructor(private readonly mercadoPagoService: MercadoPagoService) {}
+  constructor(private readonly mercadoPagoService: MercadoPagoService) { }
 
   @Post("assinatura")
   @UseGuards(SupabaseAuthGuard)

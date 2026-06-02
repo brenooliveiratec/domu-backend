@@ -4,7 +4,7 @@ import { PlanosService } from "./planos.service";
 
 @Controller("billing/planos")
 export class PlanosController {
-  constructor(private readonly planosService: PlanosService) {}
+  constructor(private readonly planosService: PlanosService) { }
 
   @Get()
   findAll() {

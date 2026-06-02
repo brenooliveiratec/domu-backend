@@ -11,7 +11,7 @@ export class WebhooksService {
     private readonly assinaturasService: AssinaturasService,
     private readonly pagamentosService: PagamentosService,
     private readonly mercadoPagoService: MercadoPagoService,
-  ) {}
+  ) { }
 
   async processMercadoPagoWebhook(payload: any) {
     const webhook = await this.saveWebhookPayload(payload);

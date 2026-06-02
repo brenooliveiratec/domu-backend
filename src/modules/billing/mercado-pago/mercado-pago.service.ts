@@ -19,7 +19,7 @@ type Plano = {
 export class MercadoPagoService {
   private readonly accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
 
-  constructor(private readonly assinaturasService: AssinaturasService) {}
+  constructor(private readonly assinaturasService: AssinaturasService) { }
 
   async criarAssinatura(payload: CriarAssinaturaPayload) {
     if (!this.accessToken) {
