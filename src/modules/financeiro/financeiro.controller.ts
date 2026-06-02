@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, UseGuards } from "@nestjs/common";
 
 import { SupabaseAuthGuard } from "../../common/guards/supabase-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -25,4 +25,18 @@ export class FinanceiroController {
   listarComissoes(@CurrentUser() user: RequestUser) {
     return this.financeiroService.listarComissoes(user.id);
   }
+
+  @Patch("comissoes/:id/baixa")
+darBaixaComissao(
+  @CurrentUser() user: RequestUser,
+  @Param("id") id: string,
+  @Body()
+  body: {
+    nota_fiscal?: string;
+    data_nf?: string;
+    data_pagamento?: string;
+  },
+) {
+  return this.financeiroService.darBaixaComissao(user.id, id, body);
+}
 }
