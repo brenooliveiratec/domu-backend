@@ -40,6 +40,14 @@ export class MercadoPagoService {
     const payerEmail =
     process.env.MERCADO_PAGO_TEST_PAYER_EMAIL || payload.email;
 
+    console.log("MP criar assinatura", {
+  plano: plano.nome,
+  valor: Number(plano.preco_mensal),
+  payerEmail,
+  hasTestPayer: Boolean(process.env.MERCADO_PAGO_TEST_PAYER_EMAIL),
+  frontendUrl: process.env.FRONTEND_URL,
+});
+
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
       headers: {
