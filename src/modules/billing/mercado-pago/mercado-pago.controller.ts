@@ -23,6 +23,19 @@ export class MercadoPagoController {
     });
   }
 
+  @Post("pix")
+  @UseGuards(SupabaseAuthGuard)
+  criarPagamentoPix(
+    @CurrentUser() user: RequestUser,
+    @Body() body: { plano_id: string },
+  ) {
+    return this.mercadoPagoService.criarPagamentoPix({
+      userId: user.id,
+      email: user.email,
+      planoId: body.plano_id,
+    });
+  }
+
   @Get("assinatura/:preapprovalId")
   @UseGuards(SupabaseAuthGuard)
   consultarAssinatura(@Param("preapprovalId") preapprovalId: string) {
