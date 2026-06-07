@@ -37,6 +37,9 @@ export class MercadoPagoService {
       planoId: payload.planoId,
     });
 
+    const payerEmail =
+    process.env.MERCADO_PAGO_TEST_PAYER_EMAIL || payload.email;
+
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
       headers: {
@@ -46,7 +49,7 @@ export class MercadoPagoService {
       body: JSON.stringify({
         reason: `DOMU - ${plano.nome}`,
         external_reference: assinaturaPendente.id,
-        payer_email: payload.email,
+        payer_email: payerEmail,
         back_url: process.env.FRONTEND_URL,
         auto_recurring: {
           frequency: 1,
@@ -126,8 +129,8 @@ export class MercadoPagoService {
       payment_method_id: "pix",
       external_reference: assinaturaPendente.id,
       payer: {
-        email: payload.email,
-      },
+  email: process.env.MERCADO_PAGO_TEST_PAYER_EMAIL || payload.email,
+},
       metadata: {
         assinatura_id: assinaturaPendente.id,
         plano_id: payload.planoId,
