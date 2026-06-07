@@ -9,10 +9,10 @@ async function bootstrap() {
 
   app.use(helmet());
 
-  const allowedOrigins = [
-    "http://localhost:5173",
-    "https://domu-imob.vercel.app",
-  ];
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
   app.enableCors({
     origin: allowedOrigins,
