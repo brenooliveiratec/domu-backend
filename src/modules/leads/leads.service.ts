@@ -32,31 +32,31 @@ type LeadPayload = {
 export class LeadsService {
 
   private async getUserAccessStatus(userId: string) {
-  const { data: user, error: userError } = await supabaseAdmin
-    .from("users")
-    .select("acesso_liberado")
-    .eq("id", userId)
-    .maybeSingle();
+    const { data: user, error: userError } = await supabaseAdmin
+      .from("users")
+      .select("acesso_liberado")
+      .eq("id", userId)
+      .maybeSingle();
 
-  if (userError) {
-    throw userError;
-  }
+    if (userError) {
+      throw userError;
+    }
 
-  if (user?.acesso_liberado) {
-    return {
-      acessoLiberado: true,
-      planoAtivo: true,
-      limiteLeads: null,
-      limiteSimulacoes: null,
-    };
-  }
+    if (user?.acesso_liberado) {
+      return {
+        acessoLiberado: true,
+        planoAtivo: true,
+        limiteLeads: null,
+        limiteSimulacoes: null,
+      };
+    }
 
-  const hoje = new Date().toISOString().split("T")[0];
+    const hoje = new Date().toISOString().split("T")[0];
 
-  const { data: assinatura, error: assinaturaError } = await supabaseAdmin
-    .schema("billing")
-    .from("assinaturas")
-    .select(`
+    const { data: assinatura, error: assinaturaError } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .select(`
       id,
       status,
       data_fim,
@@ -67,72 +67,101 @@ export class LeadsService {
         limite_simulacoes
       )
     `)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  if (assinaturaError) {
-    throw assinaturaError;
-  }
+    if (assinaturaError) {
+      throw assinaturaError;
+    }
 
-  const planoAtivo =
-    assinatura?.status === "active" &&
-    (!assinatura?.data_fim || assinatura.data_fim >= hoje);
+    const planoAtivo =
+      assinatura?.status === "active" &&
+      (!assinatura?.data_fim || assinatura.data_fim >= hoje);
 
-  if (planoAtivo) {
+    if (planoAtivo) {
+      return {
+        acessoLiberado: false,
+        planoAtivo: true,
+        limiteLeads: null,
+        limiteSimulacoes: null,
+      };
+    }
+
+    const { data: planoFree, error: planoFreeError } = await supabaseAdmin
+      .schema("billing")
+      .from("planos")
+      .select("limite_leads, limite_simulacoes")
+      .eq("nome", "Free")
+      .eq("ativo", true)
+      .single();
+
+    if (planoFreeError) {
+      throw planoFreeError;
+    }
+
     return {
       acessoLiberado: false,
-      planoAtivo: true,
-      limiteLeads: null,
-      limiteSimulacoes: null,
+      planoAtivo: false,
+      limiteLeads: planoFree?.limite_leads ?? 10,
+      limiteSimulacoes: planoFree?.limite_simulacoes ?? 3,
     };
   }
 
-  const { data: planoFree, error: planoFreeError } = await supabaseAdmin
-    .schema("billing")
-    .from("planos")
-    .select("limite_leads, limite_simulacoes")
-    .eq("nome", "Free")
-    .eq("ativo", true)
-    .single();
+  private async garantirLimiteDeLeads(userId: string) {
+    const acesso = await this.getUserAccessStatus(userId);
 
-  if (planoFreeError) {
-    throw planoFreeError;
+    if (acesso.acessoLiberado || acesso.planoAtivo) {
+      return;
+    }
+
+    const limiteLeads = acesso.limiteLeads ?? 10;
+
+    const { count, error } = await supabaseAdmin
+      .from("leads")
+      .select("id", {
+        count: "exact",
+        head: true,
+      })
+      .eq("user_id", userId);
+
+    if (error) {
+      throw error;
+    }
+
+    if ((count || 0) >= limiteLeads) {
+      throw new ForbiddenException(
+        `Seu plano gratuito permite até ${limiteLeads} leads. Assine um plano para cadastrar mais contatos.`,
+      );
+    }
   }
 
-  return {
-    acessoLiberado: false,
-    planoAtivo: false,
-    limiteLeads: planoFree?.limite_leads ?? 10,
-    limiteSimulacoes: planoFree?.limite_simulacoes ?? 3,
-  };
-}
-
-private async garantirLimiteDeLeads(userId: string) {
+  private async garantirLimiteDeSimulacoes(userId: string) {
   const acesso = await this.getUserAccessStatus(userId);
 
   if (acesso.acessoLiberado || acesso.planoAtivo) {
     return;
   }
 
-  const limiteLeads = acesso.limiteLeads ?? 10;
+  const limiteSimulacoes = acesso.limiteSimulacoes ?? 3;
 
   const { count, error } = await supabaseAdmin
     .from("leads")
-    .select("id", {
+    .select("id, status_funil!inner(nome)", {
       count: "exact",
       head: true,
     })
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .eq("status_funil.nome", "Proposta");
 
   if (error) {
     throw error;
   }
 
-  if ((count || 0) >= limiteLeads) {
+  if ((count || 0) >= limiteSimulacoes) {
     throw new ForbiddenException(
-      `Seu plano gratuito permite até ${limiteLeads} leads. Assine um plano para cadastrar mais contatos.`,
+      `Seu plano gratuito permite até ${limiteSimulacoes} simulações de proposta. Assine um plano para gerar mais propostas.`,
     );
   }
 }
@@ -320,8 +349,8 @@ private async garantirLimiteDeLeads(userId: string) {
     statusId: string | null,
   ) {
     if ((body.status || "").trim().toLowerCase() !== "venda") {
-  return;
-}
+      return;
+    }
 
     const valorImovel = this.parseMoney(body.vendaValor);
     const bonus = this.parseMoney(body.vendaBonus);
@@ -544,7 +573,13 @@ private async garantirLimiteDeLeads(userId: string) {
   }
 
   async create(userId: string, body: LeadPayload) {
+     const statusNormalizado = (body.status || "").trim().toLowerCase();
+
+  if (statusNormalizado === "proposta") {
+    await this.garantirLimiteDeSimulacoes(userId);
+  } else {
     await this.garantirLimiteDeLeads(userId);
+  }
 
     const origemId = await this.getOrCreateOrigem(userId, body.origem);
     const empreendimentoId = await this.getOrCreateEmpreendimento(userId, body.produto);
