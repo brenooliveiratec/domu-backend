@@ -17,7 +17,10 @@ export class WebhooksService {
     const webhook = await this.saveWebhookPayload(payload);
 
     const type = payload.type || payload.topic;
-    const resourceId = payload.data?.id || payload.id;
+const resourceId =
+  payload.data?.id ||
+  payload.id ||
+  payload["data.id"];
 
     if (!type || !resourceId) {
       await this.markWebhookAsProcessed(webhook.id, false);
@@ -107,47 +110,88 @@ export class WebhooksService {
   }
 
   private async processPayment(paymentId: string) {
-    const payment = await this.consultarPagamento(paymentId);
+  const payment = await this.consultarPagamento(paymentId);
 
-    const preapprovalId = payment.preapproval_id;
-    const status = payment.status;
-    const valor = payment.transaction_amount || 0;
+  const preapprovalId = payment.preapproval_id;
+  const externalReference = payment.external_reference;
+  const status = payment.status;
+  const valor = payment.transaction_amount || 0;
 
-    let assinatura: any = null;
+  let assinatura: any = null;
 
-    if (preapprovalId) {
-      const { data } = await supabaseAdmin
-        .schema("billing")
-        .from("assinaturas")
-        .select("*")
-        .eq("mercado_pago_preapproval_id", preapprovalId)
-        .maybeSingle();
+  if (preapprovalId) {
+    const { data } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .select("*")
+      .eq("mercado_pago_preapproval_id", preapprovalId)
+      .maybeSingle();
 
-      assinatura = data;
-    }
-
-    if (!assinatura) {
-      return;
-    }
-
-    await this.pagamentosService.create({
-      userId: assinatura.user_id,
-      assinaturaId: assinatura.id,
-      mercadoPagoPaymentId: String(payment.id),
-      status,
-      valor,
-      dataPagamento: payment.date_approved || null,
-      payload: payment,
-    });
-
-    if (status === "approved") {
-      await this.assinaturasService.updateStatusById(
-        assinatura.id,
-        "active",
-        preapprovalId,
-      );
-    }
+    assinatura = data;
   }
+
+  if (!assinatura && externalReference) {
+    const { data } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .select("*")
+      .eq("id", externalReference)
+      .maybeSingle();
+
+    assinatura = data;
+  }
+
+  if (!assinatura) {
+    const { data } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .select("*")
+      .eq("mercado_pago_preapproval_id", String(payment.id))
+      .maybeSingle();
+
+    assinatura = data;
+  }
+
+  if (!assinatura) {
+    return;
+  }
+
+  await this.pagamentosService.create({
+    userId: assinatura.user_id,
+    assinaturaId: assinatura.id,
+    mercadoPagoPaymentId: String(payment.id),
+    status,
+    valor,
+    dataPagamento: payment.date_approved || null,
+    payload: payment,
+  });
+
+  if (status === "approved") {
+    const quantidadeMeses =
+      Number(payment.metadata?.quantidade_meses || 1) || 1;
+
+    const dataInicio = new Date();
+    const dataFim = new Date(dataInicio);
+
+    dataFim.setMonth(dataFim.getMonth() + quantidadeMeses);
+
+    await this.assinaturasService.updateStatusById(
+      assinatura.id,
+      "active",
+      preapprovalId || String(payment.id),
+    );
+
+    await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .update({
+        data_inicio: dataInicio.toISOString().split("T")[0],
+        data_fim: dataFim.toISOString().split("T")[0],
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", assinatura.id);
+  }
+}
 
   private async consultarPagamento(paymentId: string) {
     const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
