@@ -125,8 +125,11 @@ export class MercadoPagoService {
   const frontendUrl =
     process.env.FRONTEND_URL || "https://domu-imob.app.br";
 
-  const notificationUrl =
-    "https://domu-backend-production.up.railway.app/billing/webhooks/mercado-pago";
+    const backendUrl =
+    process.env.API_PUBLIC_URL ||
+    "https://domu-backend-production.up.railway.app";
+
+  const notificationUrl = `${backendUrl}/billing/mercado-pago/webhook`;
 
   const response = await fetch("https://api.mercadopago.com/checkout/preferences", {
     method: "POST",
@@ -176,11 +179,29 @@ export class MercadoPagoService {
     });
   }
 
-  await this.assinaturasService.updateStatusById(
-    assinaturaPendente.id,
-    "pending",
-    data.id,
-  );
+    const { error: pagamentoError } = await supabaseAdmin
+    .schema("billing")
+    .from("pagamentos")
+    .insert({
+      user_id: payload.userId,
+      assinatura_id: assinaturaPendente.id,
+      status: "pending",
+      valor: valorTotal,
+      payload: {
+        tipo: "checkout_preference",
+        mercado_pago_preference_id: data.id,
+        init_point: data.init_point,
+        sandbox_init_point: data.sandbox_init_point,
+        raw: data,
+      },
+    });
+
+  if (pagamentoError) {
+    throw new BadRequestException({
+      message: "Checkout criado, mas erro ao registrar pagamento pendente.",
+      supabase: pagamentoError,
+    });
+  }
 
   return {
     assinatura_id: assinaturaPendente.id,
@@ -221,6 +242,189 @@ export class MercadoPagoService {
     }
 
     return data;
+  }
+
+    async processarWebhookMercadoPago(body: any, query: any) {
+    console.log("Webhook Mercado Pago recebido:", {
+      body,
+      query,
+    });
+
+    const paymentId =
+      body?.data?.id ||
+      query?.["data.id"] ||
+      query?.id ||
+      body?.id;
+
+    const topic =
+      body?.type ||
+      body?.topic ||
+      query?.type ||
+      query?.topic;
+
+    if (!paymentId) {
+      console.log("Webhook Mercado Pago sem paymentId.");
+      return;
+    }
+
+    if (topic && topic !== "payment") {
+      console.log("Webhook ignorado, tópico diferente de payment:", topic);
+      return;
+    }
+
+    if (!this.accessToken) {
+      console.log("Token do Mercado Pago não configurado.");
+      return;
+    }
+
+    const response = await fetch(
+      `https://api.mercadopago.com/v1/payments/${paymentId}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    const payment = await response.json();
+
+    if (!response.ok) {
+      console.error("Erro ao consultar pagamento no Mercado Pago:", payment);
+      return;
+    }
+
+    console.log("Pagamento Mercado Pago consultado:", {
+      id: payment.id,
+      status: payment.status,
+      external_reference: payment.external_reference,
+      transaction_amount: payment.transaction_amount,
+      payment_method_id: payment.payment_method_id,
+    });
+
+    const assinaturaId = payment.external_reference;
+
+    if (!assinaturaId) {
+      console.log("Pagamento sem external_reference/assinaturaId.");
+      return;
+    }
+
+    const { data: assinatura, error: assinaturaError } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .select("id, user_id, plano_id, status")
+      .eq("id", assinaturaId)
+      .single();
+
+    if (assinaturaError || !assinatura) {
+      console.error("Assinatura não encontrada para o pagamento:", {
+        assinaturaId,
+        assinaturaError,
+      });
+      return;
+    }
+
+    const pagamentoPayload = {
+      user_id: assinatura.user_id,
+      assinatura_id: assinatura.id,
+      mercado_pago_payment_id: String(payment.id),
+      status: payment.status,
+      valor: Number(payment.transaction_amount || 0),
+      data_pagamento:
+        payment.status === "approved"
+          ? new Date().toISOString()
+          : null,
+      payload: payment,
+    };
+
+    const { data: pagamentoExistente } = await supabaseAdmin
+      .schema("billing")
+      .from("pagamentos")
+      .select("id")
+      .eq("mercado_pago_payment_id", String(payment.id))
+      .maybeSingle();
+
+    if (pagamentoExistente) {
+      const { error: updatePagamentoError } = await supabaseAdmin
+        .schema("billing")
+        .from("pagamentos")
+        .update(pagamentoPayload)
+        .eq("id", pagamentoExistente.id);
+
+      if (updatePagamentoError) {
+        console.error("Erro ao atualizar pagamento:", updatePagamentoError);
+        return;
+      }
+    } else {
+      const { data: pagamentoPendente } = await supabaseAdmin
+        .schema("billing")
+        .from("pagamentos")
+        .select("id")
+        .eq("assinatura_id", assinatura.id)
+        .is("mercado_pago_payment_id", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (pagamentoPendente) {
+        const { error: updatePendenteError } = await supabaseAdmin
+          .schema("billing")
+          .from("pagamentos")
+          .update(pagamentoPayload)
+          .eq("id", pagamentoPendente.id);
+
+        if (updatePendenteError) {
+          console.error(
+            "Erro ao atualizar pagamento pendente:",
+            updatePendenteError,
+          );
+          return;
+        }
+      } else {
+        const { error: insertPagamentoError } = await supabaseAdmin
+          .schema("billing")
+          .from("pagamentos")
+          .insert(pagamentoPayload);
+
+        if (insertPagamentoError) {
+          console.error("Erro ao inserir pagamento:", insertPagamentoError);
+          return;
+        }
+      }
+    }
+
+    if (payment.status !== "approved") {
+      console.log("Pagamento ainda não aprovado:", payment.status);
+      return;
+    }
+
+    const agora = new Date();
+    const dataFim = new Date();
+    dataFim.setDate(dataFim.getDate() + 30);
+
+    const { error: ativarAssinaturaError } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .update({
+        status: "active",
+        data_inicio: agora.toISOString(),
+        data_fim: dataFim.toISOString(),
+        updated_at: agora.toISOString(),
+      })
+      .eq("id", assinatura.id);
+
+    if (ativarAssinaturaError) {
+      console.error("Erro ao ativar assinatura:", ativarAssinaturaError);
+      return;
+    }
+
+    console.log("Assinatura ativada com sucesso:", {
+      assinaturaId: assinatura.id,
+      userId: assinatura.user_id,
+      planoId: assinatura.plano_id,
+      paymentId: payment.id,
+    });
   }
 
   private async buscarPlano(planoId: string): Promise<Plano> {

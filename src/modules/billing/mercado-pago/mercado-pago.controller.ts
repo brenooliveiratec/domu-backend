@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
 
 import { SupabaseAuthGuard } from "../../../common/guards/supabase-auth.guard";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
@@ -34,6 +34,19 @@ export class MercadoPagoController {
       email: user.email,
       planoId: body.plano_id,
     });
+  }
+
+    @Post("webhook")
+  @HttpCode(200)
+  async receberWebhookMercadoPago(
+    @Body() body: any,
+    @Query() query: any,
+  ) {
+    await this.mercadoPagoService.processarWebhookMercadoPago(body, query);
+
+    return {
+      received: true,
+    };
   }
 
   @Get("assinatura/:preapprovalId")
