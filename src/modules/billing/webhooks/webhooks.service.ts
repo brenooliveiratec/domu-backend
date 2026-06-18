@@ -53,7 +53,7 @@ const resourceId =
       .from("webhooks_mercado_pago")
       .insert({
         evento: payload.type || payload.topic || "unknown",
-        mercado_pago_id: payload.data?.id || payload.id || null,
+        mercado_pago_id: payload.data?.id || payload.id || payload["data.id"] || null,
         payload,
         processado: false,
       })
