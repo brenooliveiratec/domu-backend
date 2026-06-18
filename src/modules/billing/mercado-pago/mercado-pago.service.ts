@@ -38,15 +38,15 @@ export class MercadoPagoService {
     });
 
     const payerEmail =
-    process.env.MERCADO_PAGO_TEST_PAYER_EMAIL || payload.email;
+      process.env.MERCADO_PAGO_TEST_PAYER_EMAIL || payload.email;
 
     console.log("MP criar assinatura", {
-  plano: plano.nome,
-  valor: Number(plano.preco_mensal),
-  payerEmail,
-  hasTestPayer: Boolean(process.env.MERCADO_PAGO_TEST_PAYER_EMAIL),
-  frontendUrl: process.env.FRONTEND_URL,
-});
+      plano: plano.nome,
+      valor: Number(plano.preco_mensal),
+      payerEmail,
+      hasTestPayer: Boolean(process.env.MERCADO_PAGO_TEST_PAYER_EMAIL),
+      frontendUrl: process.env.FRONTEND_URL,
+    });
 
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
@@ -94,127 +94,127 @@ export class MercadoPagoService {
   }
 
   async criarPagamentoPix(payload: CriarAssinaturaPayload) {
-  if (!this.accessToken) {
-    throw new BadRequestException("Token do Mercado Pago não configurado.");
-  }
+    if (!this.accessToken) {
+      throw new BadRequestException("Token do Mercado Pago não configurado.");
+    }
 
-  const plano = await this.buscarPlano(payload.planoId);
+    const plano = await this.buscarPlano(payload.planoId);
 
-  const nomePlano = plano.nome.toLowerCase();
+    const nomePlano = plano.nome.toLowerCase();
 
-  if (!nomePlano.includes("mensal")) {
-    throw new BadRequestException(
-      "No momento, apenas o plano mensal está disponível para pagamento.",
-    );
-  }
+    if (!nomePlano.includes("mensal")) {
+      throw new BadRequestException(
+        "No momento, apenas o plano mensal está disponível para pagamento.",
+      );
+    }
 
-  const quantidadeMeses = 1;
-  const valorTotal = Number(plano.preco_mensal);
+    const quantidadeMeses = 1;
+    const valorTotal = Number(plano.preco_mensal);
 
-  if (valorTotal <= 0) {
-    throw new BadRequestException(
-      "Plano gratuito não pode gerar pagamento.",
-    );
-  }
+    if (valorTotal <= 0) {
+      throw new BadRequestException(
+        "Plano gratuito não pode gerar pagamento.",
+      );
+    }
 
-  const assinaturaPendente = await this.assinaturasService.createPending({
-    userId: payload.userId,
-    planoId: payload.planoId,
-  });
+    const assinaturaPendente = await this.assinaturasService.createPending({
+      userId: payload.userId,
+      planoId: payload.planoId,
+    });
 
-  const frontendUrl =
-    process.env.FRONTEND_URL || "https://domu-imob.app.br";
+    const frontendUrl =
+      process.env.FRONTEND_URL || "https://domu-imob.app.br";
 
     const backendUrl =
-    process.env.API_PUBLIC_URL ||
-    "https://domu-backend-production.up.railway.app";
+      process.env.API_PUBLIC_URL ||
+      "https://domu-backend-production.up.railway.app";
 
-  const notificationUrl = `${backendUrl}/billing/mercado-pago/webhook`;
+    const notificationUrl = `${backendUrl}/billing/mercado-pago/webhook`;
 
-  const response = await fetch("https://api.mercadopago.com/checkout/preferences", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${this.accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      items: [
-        {
-          title: `DOMU - Plano ${plano.nome}`,
-          description: "Pagamento único válido por 30 dias de acesso.",
-          quantity: 1,
-          currency_id: "BRL",
-          unit_price: valorTotal,
+    const response = await fetch("https://api.mercadopago.com/checkout/preferences", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        items: [
+          {
+            title: `DOMU - Plano ${plano.nome}`,
+            description: "Pagamento único válido por 30 dias de acesso.",
+            quantity: 1,
+            currency_id: "BRL",
+            unit_price: valorTotal,
+          },
+        ],
+
+        external_reference: assinaturaPendente.id,
+
+        metadata: {
+          assinatura_id: assinaturaPendente.id,
+          plano_id: payload.planoId,
+          plano: plano.nome,
+          quantidade_meses: quantidadeMeses,
+          user_id: payload.userId,
         },
-      ],
 
-      external_reference: assinaturaPendente.id,
+        notification_url: notificationUrl,
 
-      metadata: {
-        assinatura_id: assinaturaPendente.id,
-        plano_id: payload.planoId,
-        plano: plano.nome,
-        quantidade_meses: quantidadeMeses,
-        user_id: payload.userId,
-      },
+        back_urls: {
+          success: `${frontendUrl}/planos?pagamento=aprovado&assinatura_id=${assinaturaPendente.id}`,
+          failure: `${frontendUrl}/planos?pagamento=falhou&assinatura_id=${assinaturaPendente.id}`,
+          pending: `${frontendUrl}/planos?pagamento=pendente&assinatura_id=${assinaturaPendente.id}`,
+        },
 
-      notification_url: notificationUrl,
-
-      back_urls: {
-        success: `${frontendUrl}/planos`,
-        failure: `${frontendUrl}/planos`,
-        pending: `${frontendUrl}/planos`,
-      },
-
-      auto_return: "approved",
-    }),
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new BadRequestException({
-      message: "Erro ao criar checkout no Mercado Pago.",
-      mercadoPago: data,
+        auto_return: "approved",
+      }),
     });
-  }
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new BadRequestException({
+        message: "Erro ao criar checkout no Mercado Pago.",
+        mercadoPago: data,
+      });
+    }
 
     const { error: pagamentoError } = await supabaseAdmin
-    .schema("billing")
-    .from("pagamentos")
-    .insert({
-      user_id: payload.userId,
+      .schema("billing")
+      .from("pagamentos")
+      .insert({
+        user_id: payload.userId,
+        assinatura_id: assinaturaPendente.id,
+        status: "pending",
+        valor: valorTotal,
+        payload: {
+          tipo: "checkout_preference",
+          mercado_pago_preference_id: data.id,
+          init_point: data.init_point,
+          sandbox_init_point: data.sandbox_init_point,
+          raw: data,
+        },
+      });
+
+    if (pagamentoError) {
+      throw new BadRequestException({
+        message: "Checkout criado, mas erro ao registrar pagamento pendente.",
+        supabase: pagamentoError,
+      });
+    }
+
+    return {
       assinatura_id: assinaturaPendente.id,
+      mercado_pago_preference_id: data.id,
       status: "pending",
-      valor: valorTotal,
-      payload: {
-        tipo: "checkout_preference",
-        mercado_pago_preference_id: data.id,
-        init_point: data.init_point,
-        sandbox_init_point: data.sandbox_init_point,
-        raw: data,
-      },
-    });
+      valor_total: valorTotal,
 
-  if (pagamentoError) {
-    throw new BadRequestException({
-      message: "Checkout criado, mas erro ao registrar pagamento pendente.",
-      supabase: pagamentoError,
-    });
+      ticket_url: data.init_point || data.sandbox_init_point,
+
+      init_point: data.init_point,
+      sandbox_init_point: data.sandbox_init_point,
+    };
   }
-
-  return {
-    assinatura_id: assinaturaPendente.id,
-    mercado_pago_preference_id: data.id,
-    status: "pending",
-    valor_total: valorTotal,
-
-    ticket_url: data.init_point || data.sandbox_init_point,
-
-    init_point: data.init_point,
-    sandbox_init_point: data.sandbox_init_point,
-  };
-}
 
   async consultarAssinatura(preapprovalId: string) {
     if (!this.accessToken) {
@@ -244,7 +244,7 @@ export class MercadoPagoService {
     return data;
   }
 
-    async processarWebhookMercadoPago(body: any, query: any) {
+  async processarWebhookMercadoPago(body: any, query: any) {
     console.log("Webhook Mercado Pago recebido:", {
       body,
       query,
@@ -425,6 +425,42 @@ export class MercadoPagoService {
       planoId: assinatura.plano_id,
       paymentId: payment.id,
     });
+  }
+
+    async buscarMinhaAssinatura(userId: string) {
+    const agora = new Date().toISOString();
+
+    const { data, error } = await supabaseAdmin
+      .schema("billing")
+      .from("assinaturas")
+      .select(`
+        id,
+        user_id,
+        plano_id,
+        status,
+        data_inicio,
+        data_fim,
+        created_at,
+        updated_at
+      `)
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .or(`data_fim.is.null,data_fim.gte.${agora}`)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      throw new BadRequestException({
+        message: "Erro ao consultar assinatura ativa.",
+        supabase: error,
+      });
+    }
+
+    return {
+      ativa: Boolean(data),
+      assinatura: data ?? null,
+    };
   }
 
   private async buscarPlano(planoId: string): Promise<Plano> {

@@ -36,6 +36,12 @@ export class MercadoPagoController {
     });
   }
 
+    @Get("minha-assinatura")
+  @UseGuards(SupabaseAuthGuard)
+  minhaAssinatura(@CurrentUser() user: RequestUser) {
+    return this.mercadoPagoService.buscarMinhaAssinatura(user.id);
+  }
+
     @Post("webhook")
   @HttpCode(200)
   async receberWebhookMercadoPago(
