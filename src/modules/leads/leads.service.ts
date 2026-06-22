@@ -26,6 +26,9 @@ type LeadPayload = {
   nf2?: string;
   nfData2?: string;
   pagData2?: string;
+
+  propostaDados?: Record<string, any>;
+  proposta_dados?: Record<string, any>;
 };
 
 @Injectable()
@@ -274,6 +277,9 @@ export class LeadsService {
       status: lead.status_funil?.nome || "Pré atendimento",
       obs: lead.observacoes || "",
       ultimaInteracao: lead.ultima_interacao || lead.data_cadastro,
+
+      propostaDados: lead.proposta_dados || null,
+proposta_dados: lead.proposta_dados || null,
 
       email: lead.email || "",
       cpf: lead.cpf || "",
