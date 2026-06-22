@@ -480,6 +480,7 @@ proposta_dados: lead.proposta_dados || null,
       email,
       cpf,
       observacoes,
+      proposta_dados,
       data_cadastro,
       ultima_interacao,
       origem_id,
@@ -603,6 +604,7 @@ proposta_dados: lead.proposta_dados || null,
         nome: body.cliente?.trim(),
         telefone: body.contato?.trim() || "",
         observacoes: body.obs || null,
+        proposta_dados: body.propostaDados ?? body.proposta_dados ?? null,
         data_cadastro: body.data || hoje,
         ultima_interacao: body.ultimaInteracao || hoje,
       })
@@ -613,6 +615,7 @@ proposta_dados: lead.proposta_dados || null,
         email,
         cpf,
         observacoes,
+        proposta_dados,
         data_cadastro,
         ultima_interacao,
         origens:origem_id(nome),
@@ -641,17 +644,26 @@ proposta_dados: lead.proposta_dados || null,
 
     const hoje = new Date().toISOString().split("T")[0];
 
-    const { data, error } = await supabaseAdmin
-      .from("leads")
-      .update({
-        origem_id: origemId,
-        empreendimento_id: empreendimentoId,
-        status_id: statusId,
-        nome: body.cliente?.trim(),
-        telefone: body.contato?.trim() || "",
-        observacoes: body.obs || null,
-        ultima_interacao: body.ultimaInteracao || hoje,
-      })
+    const leadPayload: any = {
+  origem_id: origemId,
+  empreendimento_id: empreendimentoId,
+  status_id: statusId,
+  nome: body.cliente?.trim(),
+  telefone: body.contato?.trim() || "",
+  observacoes: body.obs || null,
+  ultima_interacao: body.ultimaInteracao || hoje,
+};
+
+if (body.propostaDados !== undefined || body.proposta_dados !== undefined) {
+  leadPayload.proposta_dados =
+    body.propostaDados ?? body.proposta_dados ?? null;
+}
+
+const { data, error } = await supabaseAdmin
+  .from("leads")
+  .update(leadPayload)
+
+
       .eq("id", leadId)
       .eq("user_id", userId)
       .select(`
@@ -661,6 +673,7 @@ proposta_dados: lead.proposta_dados || null,
         email,
         cpf,
         observacoes,
+        proposta_dados,
         data_cadastro,
         ultima_interacao,
         origens:origem_id(nome),
