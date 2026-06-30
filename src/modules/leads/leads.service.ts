@@ -597,17 +597,111 @@ export class LeadsService {
   }
 
   async findOneByUser(userId: string, leadId: string) {
-    const leads = await this.findAllByUser(userId);
+    const { data: lead, error: leadError } = await supabaseAdmin
+      .from("leads")
+      .select(`
+      id,
+      nome,
+      telefone,
+      email,
+      cpf,
+      observacoes,
+      proposta_dados,
+      data_cadastro,
+      ultima_interacao,
+      origem_id,
+      status_id,
+      empreendimento_id,
+      origens:origem_id(nome),
+      status_funil:status_id!inner(nome),
+      empreendimentos:empreendimento_id(nome)
+    `)
+      .eq("id", leadId)
+      .eq("user_id", userId)
+      .maybeSingle();
 
-    const lead = leads.find((item: any) => {
-      return String(item.id) === String(leadId);
-    });
+    if (leadError) {
+      throw leadError;
+    }
 
     if (!lead) {
       throw new NotFoundException("Lead não encontrado.");
     }
 
-    return lead;
+    const { data: negociacoes, error: negociacoesError } = await supabaseAdmin
+      .from("negociacoes")
+      .select(`
+      id,
+      lead_id,
+      numero_proposta,
+      status,
+      torre,
+      unidade,
+      valor_imovel,
+      percentual_comissao,
+      valor_comissao,
+      bonus,
+      data_fechamento,
+      observacoes
+    `)
+      .eq("user_id", userId)
+      .eq("lead_id", leadId);
+
+    if (negociacoesError) {
+      throw negociacoesError;
+    }
+
+    const negociacaoIds = (negociacoes || []).map(
+      (negociacao: any) => negociacao.id,
+    );
+
+    let comissoes: any[] = [];
+
+    if (negociacaoIds.length > 0) {
+      const { data: comissoesData, error: comissoesError } = await supabaseAdmin
+        .from("comissoes")
+        .select(`
+        id,
+        negociacao_id,
+        parcela,
+        valor,
+        bonus,
+        nota_fiscal,
+        data_nf,
+        data_pagamento,
+        status
+      `)
+        .eq("user_id", userId)
+        .in("negociacao_id", negociacaoIds);
+
+      if (comissoesError) {
+        throw comissoesError;
+      }
+
+      comissoes = comissoesData || [];
+    }
+
+    const comissoesPorNegociacao = new Map<string, any[]>();
+
+    comissoes.forEach((comissao: any) => {
+      const lista = comissoesPorNegociacao.get(comissao.negociacao_id) || [];
+      lista.push(comissao);
+      comissoesPorNegociacao.set(comissao.negociacao_id, lista);
+    });
+
+    let negociacaoVenda: any = null;
+
+    (negociacoes || []).forEach((negociacao: any) => {
+      negociacaoVenda = {
+        ...negociacao,
+        comissoes: comissoesPorNegociacao.get(negociacao.id) || [],
+      };
+    });
+
+    return this.formatLead({
+      ...lead,
+      negociacaoVenda,
+    });
   }
 
   private limparNumeros(value?: string) {
