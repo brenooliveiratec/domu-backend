@@ -34,7 +34,7 @@ export class FinanceiroService {
   async resumo(userId: string) {
     const { data: negociacoes, error: negociacoesError } = await supabaseAdmin
       .from("negociacoes")
-      .select("*")
+      .select("id, valor_imovel, status")
       .eq("user_id", userId)
       .eq("status", "venda");
 
@@ -46,7 +46,7 @@ export class FinanceiroService {
 
     const { data: comissoes, error: comissoesError } = await supabaseAdmin
       .from("comissoes")
-      .select("*")
+      .select("id, valor, data_pagamento")
       .eq("user_id", userId);
 
     if (comissoesError) {

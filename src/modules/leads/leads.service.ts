@@ -2,6 +2,11 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 
 import { supabaseAdmin } from "../../config/supabase.config";
 
+type LeadFilters = {
+  status?: string;
+  excludeStatus?: string;
+};
+
 type LeadPayload = {
   cliente?: string;
   contato?: string;
@@ -141,33 +146,33 @@ export class LeadsService {
   }
 
   private async garantirLimiteDeSimulacoes(userId: string) {
-  const acesso = await this.getUserAccessStatus(userId);
+    const acesso = await this.getUserAccessStatus(userId);
 
-  if (acesso.acessoLiberado || acesso.planoAtivo) {
-    return;
+    if (acesso.acessoLiberado || acesso.planoAtivo) {
+      return;
+    }
+
+    const limiteSimulacoes = acesso.limiteSimulacoes ?? 3;
+
+    const { count, error } = await supabaseAdmin
+      .from("leads")
+      .select("id, status_funil!inner(nome)", {
+        count: "exact",
+        head: true,
+      })
+      .eq("user_id", userId)
+      .eq("status_funil.nome", "Proposta");
+
+    if (error) {
+      throw error;
+    }
+
+    if ((count || 0) >= limiteSimulacoes) {
+      throw new ForbiddenException(
+        `Seu plano gratuito permite até ${limiteSimulacoes} simulações de proposta. Assine um plano para gerar mais propostas.`,
+      );
+    }
   }
-
-  const limiteSimulacoes = acesso.limiteSimulacoes ?? 3;
-
-  const { count, error } = await supabaseAdmin
-    .from("leads")
-    .select("id, status_funil!inner(nome)", {
-      count: "exact",
-      head: true,
-    })
-    .eq("user_id", userId)
-    .eq("status_funil.nome", "Proposta");
-
-  if (error) {
-    throw error;
-  }
-
-  if ((count || 0) >= limiteSimulacoes) {
-    throw new ForbiddenException(
-      `Seu plano gratuito permite até ${limiteSimulacoes} simulações de proposta. Assine um plano para gerar mais propostas.`,
-    );
-  }
-}
 
   private async getOrCreateOrigem(userId: string, nome?: string) {
     const nomeLimpo = nome?.trim();
@@ -279,7 +284,7 @@ export class LeadsService {
       ultimaInteracao: lead.ultima_interacao || lead.data_cadastro,
 
       propostaDados: lead.proposta_dados || null,
-proposta_dados: lead.proposta_dados || null,
+      proposta_dados: lead.proposta_dados || null,
 
       email: lead.email || "",
       cpf: lead.cpf || "",
@@ -470,8 +475,8 @@ proposta_dados: lead.proposta_dados || null,
     }
   }
 
-  async findAllByUser(userId: string) {
-    const { data: leads, error: leadsError } = await supabaseAdmin
+  async findAllByUser(userId: string, filters: LeadFilters = {}) {
+    let query = supabaseAdmin
       .from("leads")
       .select(`
       id,
@@ -487,11 +492,21 @@ proposta_dados: lead.proposta_dados || null,
       status_id,
       empreendimento_id,
       origens:origem_id(nome),
-      status_funil:status_id(nome),
+      status_funil:status_id!inner(nome),
       empreendimentos:empreendimento_id(nome)
     `)
       .eq("user_id", userId)
       .order("ultima_interacao", { ascending: false });
+
+    if (filters.status) {
+      query = query.eq("status_funil.nome", filters.status);
+    }
+
+    if (filters.excludeStatus) {
+      query = query.neq("status_funil.nome", filters.excludeStatus);
+    }
+
+    const { data: leads, error: leadsError } = await query;
 
     if (leadsError) {
       throw leadsError;
@@ -579,14 +594,28 @@ proposta_dados: lead.proposta_dados || null,
     });
   }
 
-  async create(userId: string, body: LeadPayload) {
-     const statusNormalizado = (body.status || "").trim().toLowerCase();
+  async findOneByUser(userId: string, leadId: string) {
+    const leads = await this.findAllByUser(userId);
 
-  if (statusNormalizado === "proposta") {
-    await this.garantirLimiteDeSimulacoes(userId);
-  } else {
-    await this.garantirLimiteDeLeads(userId);
+    const lead = leads.find((item: any) => {
+      return String(item.id) === String(leadId);
+    });
+
+    if (!lead) {
+      throw new NotFoundException("Lead não encontrado.");
+    }
+
+    return lead;
   }
+
+  async create(userId: string, body: LeadPayload) {
+    const statusNormalizado = (body.status || "").trim().toLowerCase();
+
+    if (statusNormalizado === "proposta") {
+      await this.garantirLimiteDeSimulacoes(userId);
+    } else {
+      await this.garantirLimiteDeLeads(userId);
+    }
 
     const origemId = await this.getOrCreateOrigem(userId, body.origem);
     const empreendimentoId = await this.getOrCreateEmpreendimento(userId, body.produto);
@@ -645,23 +674,23 @@ proposta_dados: lead.proposta_dados || null,
     const hoje = new Date().toISOString().split("T")[0];
 
     const leadPayload: any = {
-  origem_id: origemId,
-  empreendimento_id: empreendimentoId,
-  status_id: statusId,
-  nome: body.cliente?.trim(),
-  telefone: body.contato?.trim() || "",
-  observacoes: body.obs || null,
-  ultima_interacao: body.ultimaInteracao || hoje,
-};
+      origem_id: origemId,
+      empreendimento_id: empreendimentoId,
+      status_id: statusId,
+      nome: body.cliente?.trim(),
+      telefone: body.contato?.trim() || "",
+      observacoes: body.obs || null,
+      ultima_interacao: body.ultimaInteracao || hoje,
+    };
 
-if (body.propostaDados !== undefined || body.proposta_dados !== undefined) {
-  leadPayload.proposta_dados =
-    body.propostaDados ?? body.proposta_dados ?? null;
-}
+    if (body.propostaDados !== undefined || body.proposta_dados !== undefined) {
+      leadPayload.proposta_dados =
+        body.propostaDados ?? body.proposta_dados ?? null;
+    }
 
-const { data, error } = await supabaseAdmin
-  .from("leads")
-  .update(leadPayload)
+    const { data, error } = await supabaseAdmin
+      .from("leads")
+      .update(leadPayload)
 
 
       .eq("id", leadId)
