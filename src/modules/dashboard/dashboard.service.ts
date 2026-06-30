@@ -53,7 +53,7 @@ export class DashboardService {
         const contatosAtivos = listaLeads.filter((lead: any) => {
             const status = getStatus(lead);
 
-            return status !== "Venda" && status !== "Proposta";
+            return status !== "Proposta";
         }).length;
 
         const totalContatosSemPropostas = listaLeads.filter((lead: any) => {

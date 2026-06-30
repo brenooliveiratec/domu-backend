@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 
 import { supabaseAdmin } from "../../config/supabase.config";
 
@@ -8,6 +8,8 @@ type LeadFilters = {
 };
 
 type LeadPayload = {
+  email?: string;
+  cpf?: string;
   cliente?: string;
   contato?: string;
   origem?: string;
@@ -608,8 +610,49 @@ export class LeadsService {
     return lead;
   }
 
+  private limparNumeros(value?: string) {
+    return String(value || "").replace(/\D/g, "");
+  }
+
+  private async garantirLeadUnico(
+    userId: string,
+    body: LeadPayload,
+    leadIdIgnorado?: string,
+  ) {
+    const telefone = this.limparNumeros(body.contato);
+    const cpf = this.limparNumeros(body.cpf);
+
+    if (!telefone && !cpf) return;
+
+    const { data, error } = await supabaseAdmin
+      .from("leads")
+      .select("id, telefone, cpf")
+      .eq("user_id", userId);
+
+    if (error) throw error;
+
+    const duplicado = (data || []).find((lead: any) => {
+      if (String(lead.id) === String(leadIdIgnorado)) return false;
+
+      const telefoneExistente = this.limparNumeros(lead.telefone);
+      const cpfExistente = this.limparNumeros(lead.cpf);
+
+      return (
+        (telefone && telefoneExistente === telefone) ||
+        (cpf && cpfExistente === cpf)
+      );
+    });
+
+    if (duplicado) {
+      throw new ConflictException(
+        "Já existe um contato/proposta com esse telefone ou CPF.",
+      );
+    }
+  }
+
   async create(userId: string, body: LeadPayload) {
     const statusNormalizado = (body.status || "").trim().toLowerCase();
+    await this.garantirLeadUnico(userId, body);
 
     if (statusNormalizado === "proposta") {
       await this.garantirLimiteDeSimulacoes(userId);
@@ -626,6 +669,8 @@ export class LeadsService {
     const { data, error } = await supabaseAdmin
       .from("leads")
       .insert({
+        email: body.email?.trim() || null,
+        cpf: body.cpf?.trim() || null,
         user_id: userId,
         origem_id: origemId,
         empreendimento_id: empreendimentoId,
@@ -667,6 +712,7 @@ export class LeadsService {
   }
 
   async update(userId: string, leadId: string, body: LeadPayload) {
+    await this.garantirLeadUnico(userId, body, leadId);
     const origemId = await this.getOrCreateOrigem(userId, body.origem);
     const empreendimentoId = await this.getOrCreateEmpreendimento(userId, body.produto);
     const statusId = await this.getOrCreateStatus(userId, body.status);
@@ -674,6 +720,8 @@ export class LeadsService {
     const hoje = new Date().toISOString().split("T")[0];
 
     const leadPayload: any = {
+      email: body.email?.trim() || null,
+      cpf: body.cpf?.trim() || null,
       origem_id: origemId,
       empreendimento_id: empreendimentoId,
       status_id: statusId,

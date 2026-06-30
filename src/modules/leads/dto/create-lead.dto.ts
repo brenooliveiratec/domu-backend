@@ -11,6 +11,8 @@ const STATUS_LEAD = [
 ];
 
 export class CreateLeadDto {
+  @IsOptional() @IsString() email?: string;
+  @IsOptional() @IsString() cpf?: string;
   @IsOptional() @IsString() @MaxLength(150) cliente?: string;
   @IsOptional() @IsString() @MaxLength(30) contato?: string;
   @IsOptional() @IsString() origem?: string;
