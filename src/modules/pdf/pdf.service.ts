@@ -3,36 +3,39 @@ import { chromium } from "playwright";
 
 @Injectable()
 export class PdfService {
-  async gerarPdfProposta(dados: any) {
-    const browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage();
+    async gerarPdfProposta(dados: any) {
+        const browser = await chromium.launch({
+            headless: true,
+            args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        });
+        const page = await browser.newPage();
 
-    await page.setContent(this.htmlProposta(dados), {
-      waitUntil: "networkidle",
-    });
+        await page.setContent(this.htmlProposta(dados), {
+            waitUntil: "networkidle",
+        });
 
-    const pdf = await page.pdf({
-      format: "A4",
-      printBackground: true,
-      margin: {
-        top: "10mm",
-        right: "10mm",
-        bottom: "10mm",
-        left: "10mm",
-      },
-    });
+        const pdf = await page.pdf({
+            format: "A4",
+            printBackground: true,
+            margin: {
+                top: "10mm",
+                right: "10mm",
+                bottom: "10mm",
+                left: "10mm",
+            },
+        });
 
-    await browser.close();
+        await browser.close();
 
-    return pdf;
-  }
+        return pdf;
+    }
 
-  private valor(value: any) {
-    return value || "Não informado";
-  }
+    private valor(value: any) {
+        return value || "Não informado";
+    }
 
-  private htmlProposta(dados: any) {
-    return `
+    private htmlProposta(dados: any) {
+        return `
       <!doctype html>
       <html>
         <head>
@@ -252,14 +255,14 @@ export class PdfService {
         </body>
       </html>
     `;
-  }
+    }
 
-  private item(label: string, value: any) {
-    return `
+    private item(label: string, value: any) {
+        return `
       <div>
         <div class="item-label">${label}</div>
         <div class="item-value">${this.valor(value)}</div>
       </div>
     `;
-  }
+    }
 }

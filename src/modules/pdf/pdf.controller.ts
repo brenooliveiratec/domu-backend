@@ -1,4 +1,4 @@
-import { Body, Controller, Header, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Header, Post, StreamableFile, UseGuards } from "@nestjs/common";
 import { SupabaseAuthGuard } from "../../common/guards/supabase-auth.guard";
 import { PdfService } from "./pdf.service";
 
@@ -11,6 +11,7 @@ export class PdfController {
   @Header("Content-Type", "application/pdf")
   @Header("Content-Disposition", 'attachment; filename="proposta-domu.pdf"')
   async gerarProposta(@Body() dados: any) {
-    return this.pdfService.gerarPdfProposta(dados);
+    const pdf = await this.pdfService.gerarPdfProposta(dados);
+    return new StreamableFile(pdf);
   }
 }
