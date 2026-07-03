@@ -9,6 +9,7 @@ import { LeadsModule } from "./modules/leads/leads.module";
 import { NegociacoesModule } from "./modules/negociacoes/negociacoes.module";
 import { FinanceiroModule } from "./modules/financeiro/financeiro.module";
 import { BillingModule } from "./modules/billing/billing.module";
+import { PdfModule } from "./modules/pdf/pdf.module";
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { BillingModule } from "./modules/billing/billing.module";
     FinanceiroModule,
     BillingModule,
     DashboardModule,
+    PdfModule,
   ],
 })
 export class AppModule { }
