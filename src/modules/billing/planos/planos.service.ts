@@ -25,6 +25,7 @@ export class PlanosService {
       .from("planos")
       .select("*")
       .eq("id", planoId)
+      .eq("ativo", true)
       .single();
 
     if (error) {
