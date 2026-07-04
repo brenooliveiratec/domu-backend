@@ -5,7 +5,7 @@ import { PdfService } from "./pdf.service";
 @Controller("pdf")
 @UseGuards(SupabaseAuthGuard)
 export class PdfController {
-  constructor(private readonly pdfService: PdfService) {}
+  constructor(private readonly pdfService: PdfService) { }
 
   @Post("proposta")
   @Header("Content-Type", "application/pdf")
@@ -14,12 +14,12 @@ export class PdfController {
     const pdf = await this.pdfService.gerarPdfProposta(dados);
     return new StreamableFile(pdf);
   }
-}
 
-@Post("financeiro")
-@Header("Content-Type", "application/pdf")
-@Header("Content-Disposition", 'inline; filename="relatorio-financeiro-domu.pdf"')
-async gerarFinanceiro(@Body() dados: any) {
-  const pdf = await this.pdfService.gerarPdfFinanceiro(dados);
-  return new StreamableFile(pdf);
+  @Post("financeiro")
+  @Header("Content-Type", "application/pdf")
+  @Header("Content-Disposition", 'inline; filename="relatorio-financeiro-domu.pdf"')
+  async gerarFinanceiro(@Body() dados: any) {
+    const pdf = await this.pdfService.gerarPdfFinanceiro(dados);
+    return new StreamableFile(pdf);
+  }
 }
