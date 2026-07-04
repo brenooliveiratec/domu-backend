@@ -407,6 +407,29 @@ export class LeadsService {
 
     let negociacaoId = negociacaoExistente?.id;
 
+    let comissoesExistentes: any[] = [];
+
+    if (negociacaoId) {
+      const { data, error } = await supabaseAdmin
+        .from("comissoes")
+        .select("parcela, nota_fiscal, data_nf, data_pagamento, status")
+        .eq("user_id", userId)
+        .eq("negociacao_id", negociacaoId);
+
+      if (error) {
+        throw error;
+      }
+
+      comissoesExistentes = data || [];
+    }
+
+    const comissaoPorParcela = new Map(
+      comissoesExistentes.map((comissao) => [
+        Number(comissao.parcela),
+        comissao,
+      ]),
+    );
+
     if (negociacaoId) {
       const { error: updateError } = await supabaseAdmin
         .from("negociacoes")
@@ -443,6 +466,9 @@ export class LeadsService {
 
     const metadeComissao = valorComissao / 2;
 
+    const parcela1Existente = comissaoPorParcela.get(1);
+    const parcela2Existente = comissaoPorParcela.get(2);
+
     const comissoesPayload = [
       {
         user_id: userId,
@@ -450,10 +476,12 @@ export class LeadsService {
         parcela: 1,
         valor: metadeComissao + bonus,
         bonus,
-        nota_fiscal: body.nf1 || null,
-        data_nf: body.nfData1 || null,
-        data_pagamento: null,
-        status: "pendente",
+        nota_fiscal: body.nf1 || parcela1Existente?.nota_fiscal || null,
+        data_nf: body.nfData1 || parcela1Existente?.data_nf || null,
+        data_pagamento: parcela1Existente?.data_pagamento || null,
+        status: parcela1Existente?.data_pagamento
+          ? "pago"
+          : parcela1Existente?.status || "pendente",
       },
       {
         user_id: userId,
@@ -461,10 +489,12 @@ export class LeadsService {
         parcela: 2,
         valor: metadeComissao,
         bonus: 0,
-        nota_fiscal: body.nf2 || null,
-        data_nf: body.nfData2 || null,
-        data_pagamento: null,
-        status: "pendente",
+        nota_fiscal: body.nf2 || parcela2Existente?.nota_fiscal || null,
+        data_nf: body.nfData2 || parcela2Existente?.data_nf || null,
+        data_pagamento: parcela2Existente?.data_pagamento || null,
+        status: parcela2Existente?.data_pagamento
+          ? "pago"
+          : parcela2Existente?.status || "pendente",
       },
     ];
 

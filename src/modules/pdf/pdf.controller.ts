@@ -9,7 +9,7 @@ export class PdfController {
 
   @Post("proposta")
   @Header("Content-Type", "application/pdf")
-  @Header("Content-Disposition", 'attachment; filename="proposta-domu.pdf"')
+  @Header("Content-Disposition", 'inline; filename="proposta-domu.pdf"')
   async gerarProposta(@Body() dados: any) {
     const pdf = await this.pdfService.gerarPdfProposta(dados);
     return new StreamableFile(pdf);
@@ -24,10 +24,10 @@ export class PdfController {
   }
 
   @Post("painel")
-@Header("Content-Type", "application/pdf")
-@Header("Content-Disposition", 'inline; filename="relatorio-painel-domu.pdf"')
-async gerarPainel(@Body() dados: any) {
-  const pdf = await this.pdfService.gerarPdfPainel(dados);
-  return new StreamableFile(pdf);
-}
+  @Header("Content-Type", "application/pdf")
+  @Header("Content-Disposition", 'inline; filename="relatorio-painel-domu.pdf"')
+  async gerarPainel(@Body() dados: any) {
+    const pdf = await this.pdfService.gerarPdfPainel(dados);
+    return new StreamableFile(pdf);
+  }
 }
