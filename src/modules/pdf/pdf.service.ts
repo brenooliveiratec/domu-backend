@@ -5,31 +5,34 @@ import { chromium } from "playwright";
 export class PdfService {
   async gerarPdfProposta(dados: any) {
     const browser = await chromium.launch({
-      headless: true,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     });
-    const page = await browser.newPage();
 
-    await page.setContent(this.htmlProposta(dados), {
-      waitUntil: "networkidle",
-    });
+    try {
+      const page = await browser.newPage();
 
-    const pdf = await page.pdf({
-      format: "A4",
-      printBackground: true,
-      margin: {
-        top: "10mm",
-        right: "10mm",
-        bottom: "10mm",
-        left: "10mm",
-      },
-    });
+      await page.setContent(this.htmlProposta(dados), {
+        waitUntil: "networkidle",
+      });
 
-    await browser.close();
+      const pdf = await page.pdf({
+        format: "A4",
+        printBackground: true,
+        margin: {
+          top: "10mm",
+          right: "10mm",
+          bottom: "10mm",
+          left: "10mm",
+        },
+      });
 
-    return pdf;
+      await browser.close();
+
+      return pdf;
+    } finally {
+      await browser.close();
+    }
   }
-
   async gerarPdfFinanceiro(dados: any) {
     const browser = await chromium.launch({
       headless: true,
@@ -87,7 +90,16 @@ export class PdfService {
   }
 
   private valor(value: any) {
-    return value || "Não informado";
+    const texto = value === null || value === undefined || value === ""
+      ? "Não informado"
+      : String(value);
+
+    return texto
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
   }
 
   private htmlProposta(dados: any) {
