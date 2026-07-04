@@ -58,6 +58,34 @@ export class PdfService {
     return pdf;
   }
 
+  async gerarPdfPainel(dados: any) {
+    const browser = await chromium.launch({
+      headless: true,
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
+
+    const page = await browser.newPage();
+
+    await page.setContent(this.htmlPainel(dados), {
+      waitUntil: "networkidle",
+    });
+
+    const pdf = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: {
+        top: "12mm",
+        right: "14mm",
+        bottom: "12mm",
+        left: "14mm",
+      },
+    });
+
+    await browser.close();
+
+    return pdf;
+  }
+
   private valor(value: any) {
     return value || "Não informado";
   }
@@ -286,7 +314,7 @@ export class PdfService {
   }
 
   private htmlFinanceiro(dados: any) {
-  return `
+    return `
     <!doctype html>
     <html>
       <head>
@@ -401,16 +429,252 @@ export class PdfService {
       </body>
     </html>
   `;
-}
+  }
 
-private financeiroRow(label: string, value: any, className = "") {
-  return `
+  private financeiroRow(label: string, value: any, className = "") {
+    return `
     <div class="row">
       <span class="label">${label}</span>
       <span class="value ${className}">${this.valor(value)}</span>
     </div>
   `;
-}
+  }
+
+  private htmlPainel(dados: any) {
+    const maiorFunil = Math.max(
+      Number(dados.contatosAtivos || 0),
+      Number(dados.totalPropostas || 0),
+      Number(dados.vendasDoMes || 0),
+      1,
+    );
+
+    return `
+    <!doctype html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <style>
+          * { box-sizing: border-box; }
+
+          body {
+            margin: 0;
+            background: #ffffff;
+            color: #0f3f4a;
+            font-family: Arial, sans-serif;
+          }
+
+          .page {
+            width: 180mm;
+            margin: 0 auto;
+            padding: 8mm 0;
+          }
+
+          header {
+            border-bottom: 1px solid #d8d2c7;
+            padding-bottom: 14px;
+            margin-bottom: 26px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+          }
+
+          .brand {
+            font-size: 20px;
+            font-weight: 900;
+            letter-spacing: 1px;
+          }
+
+          .subbrand {
+            margin-top: 3px;
+            color: #c99a4a;
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 5px;
+          }
+
+          .doc-info {
+            text-align: right;
+            font-size: 11px;
+            font-weight: 700;
+          }
+
+          .title {
+            text-align: center;
+            margin-bottom: 26px;
+          }
+
+          .title h1 {
+            margin: 0;
+            font-size: 23px;
+            font-weight: 900;
+            text-transform: uppercase;
+          }
+
+          .title p {
+            margin: 6px 0 0;
+            color: #c99a4a;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+          }
+
+          .cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 26px;
+          }
+
+          .card {
+            border-left: 5px solid #0f3f4a;
+            background: #f7f5f0;
+            padding: 12px;
+          }
+
+          .card.gold {
+            border-left-color: #c99a4a;
+          }
+
+          .card.green {
+            border-left-color: #55705a;
+          }
+
+          .label {
+            font-size: 8px;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: #667;
+          }
+
+          .value {
+            margin-top: 5px;
+            font-size: 18px;
+            font-weight: 900;
+            color: #0f3f4a;
+          }
+
+          h2 {
+            margin: 0 0 12px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #0f3f4a;
+            font-size: 13px;
+            font-weight: 900;
+            text-transform: uppercase;
+          }
+
+          .bar-row {
+            margin-bottom: 12px;
+          }
+
+          .bar-top {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 11px;
+            font-weight: 900;
+          }
+
+          .bar-track {
+            height: 10px;
+            overflow: hidden;
+            border-radius: 99px;
+            background: #e8e3da;
+          }
+
+          .bar {
+            height: 100%;
+            border-radius: 99px;
+            background: #0f3f4a;
+          }
+
+          .bar.gold {
+            background: #c99a4a;
+          }
+
+          .bar.green {
+            background: #55705a;
+          }
+
+          footer {
+            margin-top: 32px;
+            border-top: 1px solid #d8d2c7;
+            padding-top: 10px;
+            text-align: center;
+            font-size: 9px;
+            color: #0f3f4a;
+          }
+        </style>
+      </head>
+
+      <body>
+        <main class="page">
+          <header>
+            <div>
+              <div class="brand">DOMU</div>
+              <div class="subbrand">DADOS IMOBILIÁRIOS</div>
+            </div>
+
+            <div class="doc-info">
+              Relatório Geral<br />
+              ${this.valor(dados.dataGeracao)}
+            </div>
+          </header>
+
+          <div class="title">
+            <h1>Painel Geral</h1>
+            <p>Resumo executivo</p>
+          </div>
+
+          <section class="cards">
+            ${this.painelCard("Vendas do mês", dados.vendasDoMes, "green")}
+            ${this.painelCard("Propostas abertas", dados.totalPropostas, "gold")}
+            ${this.painelCard("Contatos ativos", dados.contatosAtivos)}
+            ${this.painelCard("Taxa de conversão", dados.taxaConversao)}
+            ${this.painelCard("Comissões a receber", dados.comissaoAReceber, "gold")}
+          </section>
+
+          <section>
+            <h2>Funil comercial</h2>
+            ${this.painelBar("Contatos", dados.contatosAtivos, maiorFunil)}
+            ${this.painelBar("Propostas", dados.totalPropostas, maiorFunil, "gold")}
+            ${this.painelBar("Vendas", dados.vendasDoMes, maiorFunil, "green")}
+          </section>
+
+          <footer>
+            Relatório gerado pelo DOMU.
+          </footer>
+        </main>
+      </body>
+    </html>
+  `;
+  }
+
+  private painelCard(label: string, value: any, className = "") {
+    return `
+    <div class="card ${className}">
+      <div class="label">${label}</div>
+      <div class="value">${this.valor(value)}</div>
+    </div>
+  `;
+  }
+
+  private painelBar(label: string, value: any, max: number, className = "") {
+    const numero = Number(value || 0);
+    const width = numero > 0 ? Math.max((numero / max) * 100, 8) : 0;
+
+    return `
+    <div class="bar-row">
+      <div class="bar-top">
+        <span>${label}</span>
+        <span>${this.valor(value)}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar ${className}" style="width: ${width}%"></div>
+      </div>
+    </div>
+  `;
+  }
 
   private item(label: string, value: any) {
     return `

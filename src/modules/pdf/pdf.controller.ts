@@ -22,4 +22,12 @@ export class PdfController {
     const pdf = await this.pdfService.gerarPdfFinanceiro(dados);
     return new StreamableFile(pdf);
   }
+
+  @Post("painel")
+@Header("Content-Type", "application/pdf")
+@Header("Content-Disposition", 'inline; filename="relatorio-painel-domu.pdf"')
+async gerarPainel(@Body() dados: any) {
+  const pdf = await this.pdfService.gerarPdfPainel(dados);
+  return new StreamableFile(pdf);
+}
 }
