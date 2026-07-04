@@ -29,22 +29,24 @@ export class DashboardService {
             return lead.status_funil?.nome || "Pré atendimento";
         };
 
-        const getDataReferencia = (lead: any) => {
-            return lead.ultima_interacao || lead.data_cadastro;
-        };
 
-        const vendasDoMes = listaLeads.filter((lead: any) => {
-            const status = getStatus(lead);
-            const dataReferencia = getDataReferencia(lead);
+        const inicioMes = new Date(anoAtual, mesAtual, 1).toISOString().split("T")[0];
+        const fimMes = new Date(anoAtual, mesAtual + 1, 0).toISOString().split("T")[0];
 
-            if (status !== "Venda" || !dataReferencia) {
-                return false;
-            }
+        const { count: vendasDoMes, error: vendasDoMesError } = await supabaseAdmin
+            .from("negociacoes")
+            .select("id", {
+                count: "exact",
+                head: true,
+            })
+            .eq("user_id", userId)
+            .eq("status", "venda")
+            .gte("data_fechamento", inicioMes)
+            .lte("data_fechamento", fimMes);
 
-            const data = new Date(`${dataReferencia}T00:00:00`);
-
-            return data.getMonth() === mesAtual && data.getFullYear() === anoAtual;
-        }).length;
+        if (vendasDoMesError) {
+            throw vendasDoMesError;
+        }
 
         const totalPropostas = listaLeads.filter((lead: any) => {
             return getStatus(lead) === "Proposta";
@@ -84,7 +86,7 @@ export class DashboardService {
         }, 0);
 
         return {
-            vendasDoMes,
+            vendasDoMes: vendasDoMes || 0,
             totalPropostas,
             contatosAtivos,
             taxaConversao,

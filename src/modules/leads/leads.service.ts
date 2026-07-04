@@ -755,21 +755,39 @@ export class LeadsService {
 
     if (error) throw error;
 
-    const duplicado = (data || []).find((lead: any) => {
-      if (String(lead.id) === String(leadIdIgnorado)) return false;
+    let telefoneDuplicado = false;
+    let cpfDuplicado = false;
+
+    for (const lead of data || []) {
+      if (String(lead.id) === String(leadIdIgnorado)) continue;
 
       const telefoneExistente = this.limparNumeros(lead.telefone);
       const cpfExistente = this.limparNumeros(lead.cpf);
 
-      return (
-        (telefone && telefoneExistente === telefone) ||
-        (cpf && cpfExistente === cpf)
-      );
-    });
+      if (telefone && telefoneExistente === telefone) {
+        telefoneDuplicado = true;
+      }
 
-    if (duplicado) {
+      if (cpf && cpfExistente === cpf) {
+        cpfDuplicado = true;
+      }
+    }
+
+    if (telefoneDuplicado && cpfDuplicado) {
       throw new ConflictException(
-        "Já existe um contato/proposta com esse telefone ou CPF.",
+        "Já existe contato salvo com esse CPF e telefone.",
+      );
+    }
+
+    if (cpfDuplicado) {
+      throw new ConflictException(
+        "Já existe contato salvo com esse CPF.",
+      );
+    }
+
+    if (telefoneDuplicado) {
+      throw new ConflictException(
+        "Já existe contato salvo com esse telefone.",
       );
     }
   }
