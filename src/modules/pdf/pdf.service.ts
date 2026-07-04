@@ -3,39 +3,67 @@ import { chromium } from "playwright";
 
 @Injectable()
 export class PdfService {
-    async gerarPdfProposta(dados: any) {
-        const browser = await chromium.launch({
-            headless: true,
-            args: ["--no-sandbox", "--disable-setuid-sandbox"],
-        });
-        const page = await browser.newPage();
+  async gerarPdfProposta(dados: any) {
+    const browser = await chromium.launch({
+      headless: true,
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
+    const page = await browser.newPage();
 
-        await page.setContent(this.htmlProposta(dados), {
-            waitUntil: "networkidle",
-        });
+    await page.setContent(this.htmlProposta(dados), {
+      waitUntil: "networkidle",
+    });
 
-        const pdf = await page.pdf({
-            format: "A4",
-            printBackground: true,
-            margin: {
-                top: "10mm",
-                right: "10mm",
-                bottom: "10mm",
-                left: "10mm",
-            },
-        });
+    const pdf = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: {
+        top: "10mm",
+        right: "10mm",
+        bottom: "10mm",
+        left: "10mm",
+      },
+    });
 
-        await browser.close();
+    await browser.close();
 
-        return pdf;
-    }
+    return pdf;
+  }
 
-    private valor(value: any) {
-        return value || "Não informado";
-    }
+  async gerarPdfFinanceiro(dados: any) {
+    const browser = await chromium.launch({
+      headless: true,
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
 
-    private htmlProposta(dados: any) {
-        return `
+    const page = await browser.newPage();
+
+    await page.setContent(this.htmlFinanceiro(dados), {
+      waitUntil: "networkidle",
+    });
+
+    const pdf = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: {
+        top: "12mm",
+        right: "14mm",
+        bottom: "12mm",
+        left: "14mm",
+      },
+    });
+
+    await browser.close();
+
+    return pdf;
+  }
+
+  private valor(value: any) {
+    return value || "Não informado";
+  }
+
+  private htmlProposta(dados: any) {
+    return `
       <!doctype html>
       <html>
         <head>
@@ -255,14 +283,141 @@ export class PdfService {
         </body>
       </html>
     `;
-    }
+  }
 
-    private item(label: string, value: any) {
-        return `
+  private htmlFinanceiro(dados: any) {
+  return `
+    <!doctype html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <style>
+          * { box-sizing: border-box; }
+
+          body {
+            margin: 0;
+            background: #ffffff;
+            color: #0f3f4a;
+            font-family: Arial, sans-serif;
+          }
+
+          .page {
+            width: 180mm;
+            margin: 0 auto;
+            padding: 8mm 0;
+          }
+
+          .header {
+            border-bottom: 3px solid #0f3f4a;
+            padding-bottom: 12px;
+            text-align: center;
+            margin-bottom: 28px;
+          }
+
+          .header h1 {
+            margin: 0;
+            color: #0f3f4a;
+            font-size: 22px;
+            font-weight: 900;
+            text-transform: uppercase;
+          }
+
+          .header p {
+            margin: 6px 0 0;
+            font-size: 12px;
+            font-weight: 900;
+            text-transform: uppercase;
+          }
+
+          .rows {
+            font-size: 15px;
+            line-height: 2.4;
+          }
+
+          .row {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #e6e0d6;
+          }
+
+          .label {
+            font-weight: 700;
+          }
+
+          .value {
+            font-weight: 900;
+          }
+
+          .green {
+            color: #27ae60;
+          }
+
+          .saldo {
+            margin-top: 28px;
+            border-left: 6px solid #c99a4a;
+            background: #f3f1ec;
+            padding: 14px 16px;
+            color: #0f3f4a;
+            font-size: 18px;
+            font-weight: 900;
+            display: flex;
+            justify-content: space-between;
+          }
+
+          footer {
+            margin-top: 36px;
+            border-top: 1px solid #d8d2c7;
+            padding-top: 10px;
+            text-align: center;
+            font-size: 9px;
+            color: #0f3f4a;
+          }
+        </style>
+      </head>
+
+      <body>
+        <main class="page">
+          <div class="header">
+            <h1>Fechamento Contábil de Comissões</h1>
+            <p>${this.valor(dados.periodo)}</p>
+          </div>
+
+          <div class="rows">
+            ${this.financeiroRow("Quantidade de Contratos Fechados", dados.totalContratos)}
+            ${this.financeiroRow("Valor Geral de Vendas (VGV Total)", dados.vgv)}
+            ${this.financeiroRow("Previsão de Comissão Total Gerada", dados.comissaoTotalGeral)}
+            ${this.financeiroRow("Comissão Já Recebida (Liquidada)", dados.recebido, "green")}
+          </div>
+
+          <div class="saldo">
+            <span>SALDO LÍQUIDO A RECEBER:</span>
+            <span>${this.valor(dados.aReceber)}</span>
+          </div>
+
+          <footer>
+            Relatório gerado pelo DOMU.
+          </footer>
+        </main>
+      </body>
+    </html>
+  `;
+}
+
+private financeiroRow(label: string, value: any, className = "") {
+  return `
+    <div class="row">
+      <span class="label">${label}</span>
+      <span class="value ${className}">${this.valor(value)}</span>
+    </div>
+  `;
+}
+
+  private item(label: string, value: any) {
+    return `
       <div>
         <div class="item-label">${label}</div>
         <div class="item-value">${this.valor(value)}</div>
       </div>
     `;
-    }
+  }
 }

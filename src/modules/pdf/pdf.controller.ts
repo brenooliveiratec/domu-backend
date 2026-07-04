@@ -15,3 +15,11 @@ export class PdfController {
     return new StreamableFile(pdf);
   }
 }
+
+@Post("financeiro")
+@Header("Content-Type", "application/pdf")
+@Header("Content-Disposition", 'inline; filename="relatorio-financeiro-domu.pdf"')
+async gerarFinanceiro(@Body() dados: any) {
+  const pdf = await this.pdfService.gerarPdfFinanceiro(dados);
+  return new StreamableFile(pdf);
+}
