@@ -396,7 +396,7 @@ export class LeadsService {
 
     const { data: negociacaoExistente, error: buscaError } = await supabaseAdmin
       .from("negociacoes")
-      .select("id")
+      .select("id, data_fechamento")
       .eq("user_id", userId)
       .eq("lead_id", leadId)
       .maybeSingle();
@@ -406,6 +406,10 @@ export class LeadsService {
     }
 
     let negociacaoId = negociacaoExistente?.id;
+
+    if (negociacaoExistente?.data_fechamento) {
+      negociacaoPayload.data_fechamento = negociacaoExistente.data_fechamento;
+    }
 
     let comissoesExistentes: any[] = [];
 
