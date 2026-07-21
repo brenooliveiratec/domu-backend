@@ -19,8 +19,23 @@ export class PagamentosService {
       .schema("billing")
       .from("pagamentos")
       .select(`
-        *,
-        assinatura:assinaturas(*)
+        id,
+  assinatura_id,
+  status,
+  valor,
+  data_pagamento,
+  created_at,
+  assinatura:assinaturas(
+    id,
+    status,
+    data_inicio,
+    data_fim,
+    plano:planos(
+      id,
+      nome,
+      preco_mensal
+    )
+  )
       `)
       .eq("user_id", userId)
       .order("created_at", { ascending: false });

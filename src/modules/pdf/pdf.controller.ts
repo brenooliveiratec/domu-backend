@@ -1,6 +1,7 @@
 import { Body, Controller, Header, Post, StreamableFile, UseGuards } from "@nestjs/common";
 import { SupabaseAuthGuard } from "../../common/guards/supabase-auth.guard";
 import { PdfService } from "./pdf.service";
+import { Throttle } from "@nestjs/throttler";
 
 @Controller("pdf")
 @UseGuards(SupabaseAuthGuard)
@@ -8,6 +9,7 @@ export class PdfController {
   constructor(private readonly pdfService: PdfService) { }
 
   @Post("proposta")
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Header("Content-Type", "application/pdf")
   @Header("Content-Disposition", 'inline; filename="proposta-domu.pdf"')
   async gerarProposta(@Body() dados: any) {
@@ -16,6 +18,7 @@ export class PdfController {
   }
 
   @Post("financeiro")
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Header("Content-Type", "application/pdf")
   @Header("Content-Disposition", 'inline; filename="relatorio-financeiro-domu.pdf"')
   async gerarFinanceiro(@Body() dados: any) {
@@ -24,6 +27,7 @@ export class PdfController {
   }
 
   @Post("painel")
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Header("Content-Type", "application/pdf")
   @Header("Content-Disposition", 'inline; filename="relatorio-painel-domu.pdf"')
   async gerarPainel(@Body() dados: any) {

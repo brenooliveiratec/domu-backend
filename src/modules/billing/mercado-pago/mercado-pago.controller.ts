@@ -6,11 +6,14 @@ import { RequestUser } from "../../../common/types/request-user.type";
 
 import { MercadoPagoService } from "./mercado-pago.service";
 
+import { Throttle } from "@nestjs/throttler";
+
 @Controller("billing/mercado-pago")
 export class MercadoPagoController {
   constructor(private readonly mercadoPagoService: MercadoPagoService) { }
 
   @Post("assinatura")
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @UseGuards(SupabaseAuthGuard)
   criarAssinatura(
     @CurrentUser() user: RequestUser,
@@ -24,6 +27,7 @@ export class MercadoPagoController {
   }
 
   @Post("pix")
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @UseGuards(SupabaseAuthGuard)
   criarPagamentoPix(
     @CurrentUser() user: RequestUser,

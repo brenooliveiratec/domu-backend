@@ -13,7 +13,7 @@ export class UsersService {
   async findById(userId: string) {
     const { data, error } = await supabaseAdmin
       .from("users")
-      .select("*")
+      .select("id, email, nome, telefone, creci, tipo, acesso_liberado, created_at, updated_at")
       .eq("id", userId)
       .single();
 
@@ -27,7 +27,7 @@ export class UsersService {
   async createProfileIfNotExists(userId: string, email?: string) {
     const { data: existingUser } = await supabaseAdmin
       .from("users")
-      .select("*")
+      .select("id, email, nome, telefone, creci, tipo, acesso_liberado, created_at, updated_at")
       .eq("id", userId)
       .maybeSingle();
 
@@ -42,7 +42,7 @@ export class UsersService {
         email,
         tipo: "corretor",
       })
-      .select("*")
+      .select("id, email, nome, telefone, creci, tipo, acesso_liberado, created_at, updated_at")
       .single();
 
     if (error) {
@@ -61,7 +61,7 @@ export class UsersService {
         creci: data.creci,
       })
       .eq("id", userId)
-      .select("*")
+      .select("id, email, nome, telefone, creci, tipo, acesso_liberado, created_at, updated_at")
       .single();
 
     if (error || !user) {
