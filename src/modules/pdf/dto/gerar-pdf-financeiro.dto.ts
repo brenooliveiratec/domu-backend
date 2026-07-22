@@ -1,19 +1,24 @@
-import { IsArray, IsOptional, IsString } from "class-validator";
+import { Allow } from "class-validator";
 
 export class GerarPdfFinanceiroDto {
-  @IsOptional()
-  @IsString()
-  periodo?: string;
+  @Allow()
+  periodo?: unknown;
 
-  @IsOptional()
-  @IsString()
-  dataGeracao?: string;
+  @Allow()
+  dataGeracao?: unknown;
 
-  @IsOptional()
-  @IsArray()
-  vendas?: unknown[];
+  @Allow()
+  totalContratos?: unknown;
 
-  @IsOptional()
-  @IsArray()
-  comissoes?: unknown[];
+  @Allow()
+  vgv?: unknown;
+
+  @Allow()
+  comissaoTotalGeral?: unknown;
+
+  @Allow()
+  recebido?: unknown;
+
+  @Allow()
+  aReceber?: unknown;
 }

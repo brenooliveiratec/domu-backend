@@ -1,35 +1,106 @@
-import { IsArray, IsObject, IsOptional, IsString } from "class-validator";
+import { Allow, IsArray, IsOptional } from "class-validator";
 
 export class GerarPdfPropostaDto {
-  @IsOptional()
-  @IsString()
-  cliente?: string;
+  @Allow()
+  nome?: unknown;
 
-  @IsOptional()
-  @IsString()
-  cpf?: string;
+  @Allow()
+  proposta?: unknown;
 
-  @IsOptional()
-  @IsString()
-  telefone?: string;
+  @Allow()
+  telefone?: unknown;
 
-  @IsOptional()
-  @IsString()
-  email?: string;
+  @Allow()
+  cpf?: unknown;
 
-  @IsOptional()
-  @IsString()
-  endereco?: string;
+  @Allow()
+  email?: unknown;
 
-  @IsOptional()
-  @IsString()
-  corretor?: string;
+  @Allow()
+  endereco?: unknown;
 
-  @IsOptional()
-  @IsString()
-  numeroProposta?: string;
+  @Allow()
+  estadoCivil?: unknown;
+
+  @Allow()
+  corretora?: unknown;
+
+  @Allow()
+  torre?: unknown;
+
+  @Allow()
+  unidade?: unknown;
+
+  @Allow()
+  empreendimento?: unknown;
+
+  @Allow()
+  tipoPlanta?: unknown;
+
+  @Allow()
+  metragem?: unknown;
+
+  @Allow()
+  valorImovel?: unknown;
+
+  @Allow()
+  valorEntrada?: unknown;
+
+  @Allow()
+  pctEntrada?: unknown;
+
+  @Allow()
+  quantParcelas?: unknown;
+
+  @Allow()
+  dataEntrega?: unknown;
+
+  @Allow()
+  mesesAteEntrega?: unknown;
+
+  @Allow()
+  parcelasAteEntrega?: unknown;
+
+  @Allow()
+  valorPagoAteEntrega?: unknown;
+
+  @Allow()
+  valorRestantePosEntrega?: unknown;
+
+  @Allow()
+  percentualPagoAteEntrega?: unknown;
+
+  @Allow()
+  percentualRestantePosEntrega?: unknown;
+
+  @Allow()
+  regimeCorrecao?: unknown;
+
+  @Allow()
+  obs?: unknown;
 
   @IsOptional()
   @IsArray()
   baloes?: unknown[];
+
+  @Allow()
+  totalBaloes?: unknown;
+
+  @Allow()
+  saldoDevedor?: unknown;
+
+  @Allow()
+  valorParcela?: unknown;
+
+  @Allow()
+  dataRegistro?: unknown;
+
+  @Allow()
+  saldoDevedorFormatado?: unknown;
+
+  @Allow()
+  valorParcelaFormatado?: unknown;
+
+  @Allow()
+  totalBaloesFormatado?: unknown;
 }

@@ -1,27 +1,21 @@
-import { IsOptional, IsString } from "class-validator";
+import { Allow } from "class-validator";
 
 export class GerarPdfPainelDto {
-  @IsOptional()
-  @IsString()
-  dataGeracao?: string;
+  @Allow()
+  dataGeracao?: unknown;
 
-  @IsOptional()
-  @IsString()
-  vendasDoMes?: string;
+  @Allow()
+  vendasDoMes?: unknown;
 
-  @IsOptional()
-  @IsString()
-  totalPropostas?: string;
+  @Allow()
+  totalPropostas?: unknown;
 
-  @IsOptional()
-  @IsString()
-  contatosAtivos?: string;
+  @Allow()
+  contatosAtivos?: unknown;
 
-  @IsOptional()
-  @IsString()
-  taxaConversao?: string;
+  @Allow()
+  taxaConversao?: unknown;
 
-  @IsOptional()
-  @IsString()
-  comissaoAReceber?: string;
+  @Allow()
+  comissaoAReceber?: unknown;
 }
